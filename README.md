@@ -1,0 +1,80 @@
+# Granboard Mike — prototype V1 🎯
+
+Logiciel 100 % local pour la **Granboard 3S** de Mike : l'iPhone lit chaque
+fléchette en Bluetooth, tient les comptes joueurs et les moyennes, pilote les
+**Philips Hue** du réseau local, et l'écran se recopie sur la TV via
+l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
+
+## Ce que contient cette V1
+
+- **Partie 501** à 2 joueurs, sortie en double, bust géré, bouton
+  « Annuler » pour corriger une fléchette, sorties conseillées affichées.
+- **Cible Granboard en Bluetooth** : chaque impact est lu automatiquement
+  (table complète des 82 segments : simples, doubles, triples, 25, BULL).
+  Le bouton reset de la cible passe au joueur suivant.
+  L'onglet **Cible** montre le journal brut reçu : c'est l'outil de
+  diagnostic du premier test.
+- **Comptes joueurs locaux** : prénom, couleur personnelle, moyenne pour
+  3 fléchettes, manches gagnées — sauvegardés sur l'iPhone.
+- **Philips Hue** : association au pont en local (bouton rond du pont),
+  choix des lumières de la cible, couleur du joueur dont c'est le tour,
+  flash doré sur un 180 ou une victoire, rouge sur un bust.
+- **Saisie manuelle** de secours (simple/double/triple + numéro) si la
+  cible n'est pas connectée.
+
+## Compiler sans Mac, avec GitHub (gratuit)
+
+Le code vit sur GitHub ; à chaque envoi, GitHub Actions lance un Mac dans
+le cloud qui compile l'application et produit le fichier `GranboardMike.ipa`
+(onglet **Actions** du dépôt → dernier passage vert → artefact
+**GranboardMike-ipa** à télécharger).
+
+Première mise en place, depuis le PC Windows :
+
+1. Sur github.com, créer un dépôt **public** nommé `granboard-mike`
+   (public = minutes Mac gratuites ; le code ne contient aucune donnée
+   personnelle).
+2. Installer **GitHub Desktop** (gratuit) et cloner le dépôt.
+3. Copier **tout le contenu** de ce dossier dans le dépôt cloné
+   (y compris le dossier caché `.github` : c'est lui qui lance la
+   compilation automatique).
+4. Dans GitHub Desktop : écrire un résumé, **Commit**, puis **Push**.
+5. Sur github.com, onglet **Actions** : la compilation démarre toute
+   seule. Au bout de quelques minutes, télécharger l'artefact
+   **GranboardMike-ipa** et le dézipper pour obtenir `GranboardMike.ipa`.
+
+Si la compilation échoue (croix rouge), ouvrir le passage en échec et
+envoyer une capture du journal d'erreur : la correction se fait dans le
+code, puis un nouveau Push relance tout.
+
+## Installer sur l'iPhone, sans Mac : SideStore (gratuit)
+
+Apple exige une signature pour installer une appli hors App Store.
+**SideStore** (sidestore.io) signe l'appli avec ton identifiant Apple,
+gratuitement, depuis le PC Windows la première fois ; ensuite tout se fait
+sur l'iPhone.
+
+- Signature gratuite = **7 jours**. Passé ce délai, l'appli ne s'ouvre plus
+  tant qu'on ne la « rafraîchit » pas dans SideStore (un appui, en Wi-Fi).
+  **Les comptes joueurs et les statistiques sont conservés.**
+- Maximum 3 applis de ce type sur l'iPhone : on n'en a qu'une.
+
+## Premier test de la cible
+
+1. Allumer la Granboard, **fermer l'appli Granboard officielle**
+   (la cible ne parle qu'à une seule appli à la fois).
+2. Dans Granboard Mike, onglet **Cible** → « Connecter la cible »,
+   accepter l'autorisation Bluetooth.
+3. Lancer quelques fléchettes et vérifier l'onglet Partie.
+   Si un impact affiche « Code inconnu », noter le code du journal brut
+   (ou faire une capture) : la table des segments sera corrigée.
+
+## Notes techniques
+
+- Service Bluetooth Granboard : `442f1570-8a00-9a28-cbe1-e1d4212d53eb`,
+  une notification ASCII par impact (ex. `3.4@` = triple 20, `BTN@` =
+  bouton reset). Protocole documenté par la communauté.
+- Hue : API locale du pont (`http://<ip>/api`), aucun cloud.
+- iOS 17 minimum. Écran maintenu allumé pendant les parties.
+  Penser au mode Concentration « Fléchettes » pour éviter qu'un appel
+  coupe la recopie sur la TV.
