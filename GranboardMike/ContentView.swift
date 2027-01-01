@@ -138,7 +138,7 @@ struct GameView: View {
                                 .multilineTextAlignment(.center)
                         }
 
-                        if engine.mode.isCricket, let current = engine.currentPlayer, engine.legInProgress {
+                        if engine.mode.usesMarksGrid, let current = engine.currentPlayer, engine.legInProgress {
                             cricketMarks(for: current)
                         }
 
@@ -222,10 +222,10 @@ struct GameView: View {
     }
 
     private func cricketMarks(for player: Player) -> some View {
-        HStack(spacing: 6) {
-            ForEach(GameEngine.cricketNumbers, id: \.self) { n in
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(42), spacing: 6), count: 7), spacing: 6) {
+            ForEach(engine.marksTargets, id: \.self) { n in
                 VStack(spacing: 2) {
-                    Text(n == 25 ? "BULL" : "\(n)")
+                    Text(engine.markLabel(n))
                         .font(.caption2.bold())
                     Text(markSymbol(engine.marks[player.id]?[n] ?? 0))
                         .font(.title3.bold())
@@ -321,7 +321,7 @@ struct PlayersView: View {
                             }
                         }
                     }
-                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. La plupart des jeux demandent 2 joueurs minimum ; Bob's 27, l'Horloge et les Count-Up se jouent aussi seul, et le Morpion à 2 pile. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
+                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. La plupart des jeux demandent 2 joueurs minimum ; Bob's 27, l'Horloge et les Count-Up se jouent aussi seul, et le Morpion et Scram à 2 pile. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
