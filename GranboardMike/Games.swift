@@ -12,8 +12,8 @@ extension GameEngine {
                 : "Il faut au moins \(mode.minPlayers) joueurs pour \(mode.title)."
             return
         }
-        if mode == .ticTacToe && l.count != 2 {
-            message = "Le Morpion se joue à 2 joueurs pile."
+        if (mode == .ticTacToe || mode == .scram) && l.count != 2 {
+            message = "\(mode.title) se joue à 2 joueurs pile."
             return
         }
         scores = [:]; marks = [:]; progress = [:]; lives = [:]
@@ -21,6 +21,7 @@ extension GameEngine {
         eliminated = []; finished = []
         ticOwners = []; knockTarget = nil; currentMission = nil
         treasureRound = 1
+        challengeLeft = [:]; scramPhase = 0; scramClosed = []; scramRound = 1
         currentIndex = 0
         dartsThisTurn = []
         winnerId = nil
@@ -53,6 +54,16 @@ extension GameEngine {
             for p in l {
                 scores[p.id] = 0; progress[p.id] = 0
                 marks[p.id] = Dictionary(uniqueKeysWithValues: GameEngine.cricketNumbers.map { ($0, 0) })
+            }
+        case .tactics:
+            for p in l {
+                scores[p.id] = 0; progress[p.id] = 0
+                marks[p.id] = Dictionary(uniqueKeysWithValues: GameEngine.tacticsTargets.map { ($0, 0) })
+            }
+        case .checkoutChallenge:
+            for p in l {
+                scores[p.id] = 0; progress[p.id] = 0
+                challengeLeft[p.id] = GameEngine.checkoutTargets[0]
             }
         default:
             for p in l { scores[p.id] = 0; progress[p.id] = 0 }
@@ -115,6 +126,13 @@ extension GameEngine {
         case .gotcha: applyGotcha(hit, player)
         case .funMission: checkMissionDart(hit, player)
         case .treasure: applyTreasure(hit, player)
+        case .tactics: applyTactics(hit, player)
+        case .targetT20:
+            if hit.number == 20 { scores[player.id, default: 0] += hit.points }
+        case .survivor: applySurvivor(hit, player)
+        case .doublesTour: applyDoublesTour(hit, player)
+        case .checkoutChallenge: applyCheckout(hit, player)
+        case .scram: applyScram(hit, player)
         }
         if winnerId == nil && message == messageBefore {
             message = "\(player.name) : \(hit.label)."
@@ -180,6 +198,96 @@ extension GameEngine {
             if mode == .cutThroat, others.allSatisfy({ myScore <= $0 }) {
                 finishMatch(winner: player, text: "🏆 \(player.name) ferme tout et gagne le Cut-Throat !")
             }
+        }
+    }
+
+    // MARK: Tactics (Cricket XXL)
+
+    func applyTactics(_ hit: DartHit, _ player: Player) {
+        var keys: [Int] = []
+        if GameEngine.tacticsTargets.contains(hit.number) { keys.append(hit.number) }
+        if hit.mult == 2 { keys.append(-1) }
+        if hit.mult == 3 { keys.append(-2) }
+        guard !keys.isEmpty else { return }
+        for key in keys {
+            var myMarks = marks[player.id] ?? [:]
+            let before = myMarks[key] ?? 0
+            let total = before + hit.mult
+            myMarks[key] = min(3, total)
+            marks[player.id] = myMarks
+            let excess = total - 3
+            if excess > 0 {
+                let unit = key > 0 ? key : hit.number
+                let someoneOpen = lineup.contains { other in
+                    other.id != player.id && (marks[other.id]?[key] ?? 0) < 3
+                }
+                if someoneOpen { scores[player.id, default: 0] += excess * unit }
+            }
+        }
+        let allClosed = GameEngine.tacticsTargets.allSatisfy { (marks[player.id]?[$0] ?? 0) >= 3 }
+        if allClosed {
+            let myScore = score(of: player)
+            let others = lineup.filter { $0.id != player.id }.map { score(of: $0) }
+            if others.allSatisfy({ myScore >= $0 }) {
+                finishMatch(winner: player, text: "🏆 \(player.name) ferme tout et gagne le Tactics !")
+            }
+        }
+    }
+
+    // MARK: Survivor
+
+    func applySurvivor(_ hit: DartHit, _ player: Player) {
+        scores[player.id, default: 0] += hit.points
+        if hit.number == 25 {
+            let penalty = hit.mult == 2 ? 20 : 10
+            for other in lineup where other.id != player.id {
+                scores[other.id, default: 0] -= penalty
+            }
+            message = "💣 \(player.name) touche le centre : −\(penalty) pour tous les adversaires !"
+        }
+    }
+
+    // MARK: Tour des Doubles
+
+    func applyDoublesTour(_ hit: DartHit, _ player: Player) {
+        let p = progress[player.id] ?? 0
+        guard p < GameEngine.bobsTargets.count else { return }
+        let target = GameEngine.bobsTargets[p]
+        if hit.number == target && hit.mult == 2 {
+            progress[player.id] = p + 1
+            scores[player.id] = p + 1
+            if p + 1 == GameEngine.bobsTargets.count {
+                finishMatch(winner: player, text: "🏆 \(player.name) boucle le Tour des Doubles en premier !")
+            }
+        }
+    }
+
+    // MARK: Défi Sorties
+
+    func applyCheckout(_ hit: DartHit, _ player: Player) {
+        guard let left = challengeLeft[player.id], left > 0 else { return }
+        let newLeft = left - hit.points
+        if newLeft < 0 || newLeft == 1 || (newLeft == 0 && !hit.isDouble) {
+            challengeLeft[player.id] = -1
+            message = "❌ Défi raté pour \(player.name) : bust, il restait \(left)."
+            onEvent?(.bust)
+        } else if newLeft == 0 {
+            scores[player.id, default: 0] += 1
+            challengeLeft[player.id] = 0
+            message = "✅ \(player.name) réussit sa sortie !"
+            onEvent?(.oneEighty)
+        } else {
+            challengeLeft[player.id] = newLeft
+        }
+    }
+
+    // MARK: Scram
+
+    func applyScram(_ hit: DartHit, _ player: Player) {
+        if scramPhase == 0 {
+            if hit.number > 0 { scramClosed.insert(hit.number) }
+        } else if !scramClosed.contains(hit.number) {
+            scores[player.id, default: 0] += hit.points
         }
     }
 
