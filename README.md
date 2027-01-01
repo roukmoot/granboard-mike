@@ -1,13 +1,13 @@
-# Granboard Mike — prototype V3 🎯
+# Granboard Mike — prototype V4 🎯
 
 Logiciel 100 % local pour la **Granboard 3S** de Mike : l'iPhone lit chaque
 fléchette en Bluetooth, tient les comptes joueurs et les moyennes, pilote les
 **Philips Hue** du réseau local, et l'écran se recopie sur la TV via
 l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
 
-## Ce que contient cette V3
+## Ce que contient cette V4
 
-- **21 jeux**, le meilleur de chaque marque, choisis après étude des
+- **27 jeux**, le meilleur de chaque marque, choisis après étude des
   catalogues officiels (Gran, Dartslive, cibles électroniques, applis
   des champions) — de 1 à 10 joueurs selon le jeu (sélection dans
   l'onglet Joueurs, dans l'ordre de lancer), bouton « Annuler » pour
@@ -15,14 +15,16 @@ l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
   deux côtés, équilibrés : 2 joueurs = 1 de chaque côté, 10 joueurs =
   5 de chaque côté, et le joueur en cours s'affiche en grand au centre.
   - **Compétition** : X01 (301 / 501 / 701 / 901, sortie en double,
-    sorties conseillées), Cricket, Cricket Cut-Throat.
+    sorties conseillées), Cricket, Cricket Cut-Throat,
+    Tactics (Mickey Mouse, le Cricket XXL).
   - **Entraînement** (façon Gran / Dartslive) : Count-Up, Cricket
     Count-Up, Eagle's Eye, Shoot Out, Half-It, Bermuda Triangle,
-    Bob's 27.
+    Bob's 27, Cible T20, Tour des Doubles, Défi Sorties.
   - **Classiques des pubs** : Horloge, Shanghai, Killer, Golf,
-    Baseball, All Fives (51 par 5).
+    Baseball, All Fives (51 par 5), Scram.
   - **Fun** : Morpion, Knockout, Gotcha 301, Fun Mission (façon Gran),
-    Chasse au trésor (indices de chaleur sur la cible).
+    Chasse au trésor (indices de chaleur sur la cible), Survivor
+    (les centres enlèvent des points aux adversaires).
 - **Cible Granboard en Bluetooth** : chaque impact est lu automatiquement
   (table complète des 82 segments : simples, doubles, triples, 25, BULL).
   Le bouton reset de la cible passe au joueur suivant.
