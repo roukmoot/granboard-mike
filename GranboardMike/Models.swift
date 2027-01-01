@@ -72,6 +72,7 @@ enum GameMode: String, CaseIterable, Identifiable {
     case ticTacToe, knockout, gotcha, funMission, treasure, survivor, football, luckyBalloon, suddenDeath, blackjack, foxHunt, followLeader, bingo, horseRace, conquest, nineLives, beyondTop, battleship, bowling, blindKiller, wildCricket
 
     var id: String { rawValue }
+
     var title: String {
         switch self {
         case .x01: return "X01 (301 / 501 / 701 / 901)"
@@ -209,6 +210,7 @@ struct Mission: Equatable {
     var param: Int
     var label: String
 }
+
 // MARK: - Moteur de jeu (tous les modes)
 
 final class GameEngine: ObservableObject {
@@ -334,6 +336,7 @@ final class GameEngine: ObservableObject {
         }
         lineupIds = Array(players.prefix(2)).map { $0.id }
     }
+
     /// Les joueurs de la partie, dans l'ordre.
     var lineup: [Player] { lineupIds.compactMap { id in players.first { $0.id == id } } }
     var currentPlayer: Player? {
@@ -485,6 +488,7 @@ final class GameEngine: ObservableObject {
         default: return 0
         }
     }
+
     // MARK: Affichage (cartes latérales et centre)
 
     func displayScore(for player: Player) -> String {
@@ -581,6 +585,7 @@ final class GameEngine: ObservableObject {
         case .wildCricket: return "points · 🃏 joker : \(wildNumber == 25 ? "BULL" : "\(wildNumber)") · 🏆 \(player.legsWon)"
         }
     }
+
     /// Consigne affichée en grand pour le joueur en cours.
     func centerInfo(for player: Player) -> String? {
         let p = progress[player.id] ?? 0
