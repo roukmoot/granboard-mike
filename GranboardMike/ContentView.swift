@@ -1,0 +1,302 @@
+import SwiftUI
+import UIKit
+
+struct ContentView: View {
+    @StateObject private var engine = GameEngine()
+    @StateObject private var ble = GranboardBLE()
+    @StateObject private var hue = HueClient()
+
+    var body: some View {
+        TabView {
+            GameView(engine: engine, ble: ble)
+                .tabItem { Label("Partie", systemImage: "target") }
+            PlayersView(engine: engine)
+                .tabItem { Label("Joueurs", systemImage: "person.2.fill") }
+            BoardView(ble: ble)
+                .tabItem { Label("Cible", systemImage: "dot.radiowaves.left.and.right") }
+            HueView(hue: hue, engine: engine)
+                .tabItem { Label("Hue", systemImage: "lightbulb.fill") }
+        }
+        .preferredColorScheme(.dark)
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true   // écran toujours allumé en partie
+            ble.onHit = { hit in engine.addDart(hit) }
+            ble.onResetButton = { engine.endTurnFromBoard() }
+            engine.onEvent = { event in
+                switch event {
+                case .turnChanged(let hex): hue.setColor(hex: hex)
+                case .oneEighty: hue.celebrate()
+                case .bust: hue.bustFlash()
+                case .legWon: hue.celebrate()
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Écran de partie (pensé pour la recopie sur la TV via l'Apple TV)
+
+struct GameView: View {
+    @ObservedObject var engine: GameEngine
+    @ObservedObject var ble: GranboardBLE
+    @State private var multiplier: Int = 1
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    if let a = engine.playerA { playerCard(a, isCurrent: engine.currentIndex == 0) }
+                    if let b = engine.playerB { playerCard(b, isCurrent: engine.currentIndex == 1) }
+                }
+
+                Text(engine.message)
+                    .font(.title3.bold())
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+
+                HStack(spacing: 10) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Text(i < engine.dartsThisTurn.count ? engine.dartsThisTurn[i].label : "·")
+                            .font(.title2.bold().monospaced())
+                            .frame(width: 74, height: 48)
+                            .background(Color.white.opacity(0.08))
+                            .cornerRadius(12)
+                    }
+                }
+
+                if let current = engine.currentPlayer, engine.legInProgress,
+                   let hint = engine.checkoutHint(for: engine.score(of: current)) {
+                    Text("Sortie possible : \(hint)")
+                        .font(.headline)
+                        .foregroundColor(.yellow)
+                }
+
+                HStack(spacing: 12) {
+                    Button("▶️ Nouvelle manche") { engine.startLeg() }
+                        .buttonStyle(.borderedProminent)
+                    Button("↩️ Annuler") { engine.undo() }
+                        .buttonStyle(.bordered)
+                    Button("Joueur suivant ⏭️") { engine.endTurnFromBoard() }
+                        .buttonStyle(.bordered)
+                        .disabled(!engine.legInProgress)
+                }
+
+                Divider()
+
+                Text(ble.isConnected
+                     ? "🎯 Cible connectée — lance tes fléchettes ! (dernier impact : \(ble.lastHitLabel))"
+                     : "Saisie manuelle (ou connecte la cible dans l'onglet Cible)")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+
+                Picker("Multiplicateur", selection: $multiplier) {
+                    Text("Simple").tag(1)
+                    Text("Double").tag(2)
+                    Text("Triple").tag(3)
+                }
+                .pickerStyle(.segmented)
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 8) {
+                    ForEach(1...20, id: \.self) { n in
+                        Button("\(n)") {
+                            switch multiplier {
+                            case 2: engine.addDart(.double(n))
+                            case 3: engine.addDart(.triple(n))
+                            default: engine.addDart(.single(n))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(!engine.legInProgress)
+                    }
+                    Button("25") { engine.addDart(.outerBull) }
+                        .buttonStyle(.bordered).disabled(!engine.legInProgress)
+                    Button("BULL") { engine.addDart(.innerBull) }
+                        .buttonStyle(.bordered).disabled(!engine.legInProgress)
+                    Button("Raté") { engine.addDart(.miss) }
+                        .buttonStyle(.bordered).disabled(!engine.legInProgress)
+                }
+            }
+            .padding()
+        }
+        .background(Color(hex: "#07090D").ignoresSafeArea())
+    }
+
+    private func playerCard(_ player: Player, isCurrent: Bool) -> some View {
+        VStack(spacing: 6) {
+            Text(player.name)
+                .font(.title2.bold())
+                .foregroundColor(player.color)
+                .lineLimit(1)
+            Text("\(engine.score(of: player))")
+                .font(.system(size: 76, weight: .heavy, design: .rounded).monospacedDigit())
+            Text(String(format: "Moy. %.1f · Manches %d", player.average3, player.legsWon))
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(player.color.opacity(isCurrent && engine.legInProgress ? 0.22 : 0.07))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(player.color, lineWidth: isCurrent && engine.legInProgress ? 4 : 1)
+        )
+        .cornerRadius(18)
+    }
+}
+
+// MARK: - Comptes joueurs
+
+struct PlayersView: View {
+    @ObservedObject var engine: GameEngine
+    @State private var newName: String = ""
+    @State private var newColorHex: String = "#FFD54F"
+
+    private let palette = ["#00E676", "#40C4FF", "#FFD54F", "#FF6E40",
+                           "#FF4081", "#B388FF", "#FF9800", "#FFFFFF"]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Qui joue ?") {
+                    Picker("Joueur A", selection: $engine.playerAId) {
+                        ForEach(engine.players) { player in
+                            Text(player.name).tag(Optional(player.id))
+                        }
+                    }
+                    Picker("Joueur B", selection: $engine.playerBId) {
+                        ForEach(engine.players) { player in
+                            Text(player.name).tag(Optional(player.id))
+                        }
+                    }
+                }
+
+                Section("Comptes (sauvegardés sur l'iPhone)") {
+                    ForEach(engine.players) { player in
+                        HStack {
+                            Circle().fill(player.color).frame(width: 22, height: 22)
+                            VStack(alignment: .leading) {
+                                Text(player.name).font(.headline)
+                                Text(String(format: "Moyenne %.1f · %d fléchettes · %d manche(s) gagnée(s)",
+                                            player.average3, player.dartsThrown, player.legsWon))
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { engine.deletePlayer(engine.players[index]) }
+                    }
+                }
+
+                Section("Nouveau joueur") {
+                    TextField("Prénom", text: $newName)
+                    HStack {
+                        ForEach(palette, id: \.self) { hex in
+                            Circle()
+                                .fill(Color(hex: hex))
+                                .frame(width: 34, height: 34)
+                                .overlay(Circle().stroke(Color.white,
+                                                         lineWidth: newColorHex == hex ? 3 : 0))
+                                .onTapGesture { newColorHex = hex }
+                        }
+                    }
+                    Button("Ajouter le joueur") {
+                        engine.addPlayer(name: newName, colorHex: newColorHex)
+                        newName = ""
+                    }
+                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .navigationTitle("Joueurs")
+        }
+    }
+}
+
+// MARK: - Cible Granboard
+
+struct BoardView: View {
+    @ObservedObject var ble: GranboardBLE
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Connexion") {
+                    Text(ble.statusText)
+                    if ble.isConnected {
+                        Button("Déconnecter", role: .destructive) { ble.disconnect() }
+                    } else {
+                        Button("🎯 Connecter la cible") { ble.startScan() }
+                    }
+                    Text("Dernier impact lu : \(ble.lastHitLabel)")
+                        .font(.headline)
+                    Text("Ferme l'appli Granboard officielle avant de connecter : la cible ne parle qu'à une seule appli à la fois. Le bouton reset de la cible passe au joueur suivant.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                Section("Journal brut (diagnostic)") {
+                    if ble.rawLog.isEmpty {
+                        Text("Rien pour l'instant.").foregroundColor(.secondary)
+                    }
+                    ForEach(Array(ble.rawLog.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.caption.monospaced())
+                    }
+                }
+            }
+            .navigationTitle("Cible Granboard")
+        }
+    }
+}
+
+// MARK: - Philips Hue
+
+struct HueView: View {
+    @ObservedObject var hue: HueClient
+    @ObservedObject var engine: GameEngine
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Pont Hue (réseau local, sans internet)") {
+                    TextField("Adresse IP du pont, ex. 192.168.1.20", text: $hue.bridgeIP)
+                        .keyboardType(.decimalPad)
+                        .autocorrectionDisabled()
+                    Text("1. Appuie sur le bouton rond du pont. 2. Dans les 30 secondes, appuie sur « Associer ».")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Button("Associer le pont") { hue.pair() }
+                    Button("Récupérer les lumières") { hue.fetchLights() }
+                        .disabled(!hue.isPaired)
+                    if !hue.statusText.isEmpty {
+                        Text(hue.statusText).font(.callout)
+                    }
+                }
+
+                if !hue.lights.isEmpty {
+                    Section("Lumières de la cible") {
+                        ForEach(hue.lights) { light in
+                            Toggle(light.name, isOn: Binding(
+                                get: { hue.selectedLightIds.contains(light.id) },
+                                set: { on in
+                                    if on { hue.selectedLightIds.insert(light.id) }
+                                    else { hue.selectedLightIds.remove(light.id) }
+                                }
+                            ))
+                        }
+                    }
+                }
+
+                Section("Test") {
+                    Button("Couleur du joueur actuel") {
+                        if let current = engine.currentPlayer {
+                            hue.setColor(hex: current.colorHex)
+                        }
+                    }
+                    .disabled(!hue.isPaired)
+                    Button("Flash 180 🎉") { hue.celebrate() }
+                        .disabled(!hue.isPaired)
+                }
+            }
+            .navigationTitle("Philips Hue")
+        }
+    }
+}
