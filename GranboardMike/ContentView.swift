@@ -70,7 +70,7 @@ struct GameView: View {
                 }
                 .disabled(engine.legInProgress)
 
-                if engine.mode == .x01 || engine.mode == .x01Duo || engine.mode == .freeze01 {
+                if engine.mode == .x01 || engine.mode == .x01Duo || engine.mode == .freeze01 || engine.mode == .grandPrix {
                     Picker("Distance", selection: $engine.startScoreSetting) {
                         Text("301").tag(301)
                         Text("501").tag(501)
@@ -321,7 +321,7 @@ struct PlayersView: View {
                             }
                         }
                     }
-                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. La plupart des jeux demandent 2 joueurs minimum ; l'Horloge et les Count-Up se jouent aussi seul, et le Morpion et Scram à 2 pile ; la Mort Subite demande au moins 3 joueurs. Les jeux en équipes (Freeze 01, X01 Duo, Cricket Duo) se jouent à 4 pile : les joueurs 1 et 3 forment une équipe, les 2 et 4 l'autre. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
+                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. La plupart des jeux demandent 2 joueurs minimum ; l'Horloge et les Count-Up se jouent aussi seul, et le Morpion, Scram et la Bataille Navale à 2 pile ; le Cricket Anglais se joue à 2 ou à 4 en équipes ; la Mort Subite demande au moins 3 joueurs. Les jeux en équipes (Freeze 01, X01 Duo, Cricket Duo) se jouent à 4 pile : les joueurs 1 et 3 forment une équipe, les 2 et 4 l'autre. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
