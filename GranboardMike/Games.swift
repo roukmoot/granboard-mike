@@ -12,8 +12,12 @@ extension GameEngine {
                 : "Il faut au moins \(mode.minPlayers) joueurs pour \(mode.title)."
             return
         }
-        if (mode == .ticTacToe || mode == .scram) && l.count != 2 {
+        if (mode == .ticTacToe || mode == .scram || mode == .battleship) && l.count != 2 {
             message = "\(mode.title) se joue à 2 joueurs pile."
+            return
+        }
+        if mode == .englishCricket && l.count != 2 && l.count != 4 {
+            message = "Le Cricket Anglais se joue à 2 joueurs, ou à 4 en équipes de 2."
             return
         }
         if (mode == .freeze01 || mode == .x01Duo || mode == .cricketDuo) && l.count != 4 {
@@ -31,6 +35,7 @@ extension GameEngine {
         roundTotals = [:]
         foxId = nil; leaderId = nil; leaderTargetNumber = 0; leaderTargetMult = 0
         bingoCards = [:]; conquestOwners = []
+        battingSide = 0; wicketsDown = 0; inningsPlayed = 0; wildNumber = 20
         currentIndex = 0
         dartsThisTurn = []
         winnerId = nil
@@ -106,6 +111,30 @@ extension GameEngine {
         case .beyondTop:
             knockTarget = 30
             for p in l { scores[p.id] = 0; progress[p.id] = 0; lives[p.id] = 6 }
+        case .grandPrix:
+            legStartScore = startScoreSetting
+            for p in l { scores[p.id] = legStartScore }
+            turnStartScore = legStartScore
+        case .blindKiller:
+            let blindNumbers = Array(1...20).shuffled()
+            for (i, p) in l.enumerated() {
+                scores[p.id] = 0; lives[p.id] = 3; isKiller[p.id] = false
+                assignedNumber[p.id] = blindNumbers[i % blindNumbers.count]
+            }
+        case .battleship:
+            for p in l {
+                scores[p.id] = 0
+                bingoCards[p.id] = Set(Array((1...20).shuffled().prefix(5)))
+                marks[p.id] = [:]
+            }
+        case .englishCricket:
+            for p in l { scores[p.id] = 0; progress[p.id] = 0 }
+        case .wildCricket:
+            wildNumber = GameEngine.cricketNumbers.randomElement() ?? 20
+            for p in l {
+                scores[p.id] = 0; progress[p.id] = 0
+                marks[p.id] = Dictionary(uniqueKeysWithValues: GameEngine.cricketNumbers.map { ($0, 0) })
+            }
         case .freeze01:
             legStartScore = startScoreSetting
             for p in l { scores[p.id] = legStartScore }
@@ -153,11 +182,17 @@ extension GameEngine {
     func applyDart(_ hit: DartHit, for player: Player) {
         let messageBefore = message
         dartsThisTurn.append(hit)
-        if mode == .x01 || mode == .x01Duo || mode == .freeze01 {
+        if mode == .x01 || mode == .x01Duo || mode == .freeze01 || mode == .grandPrix {
             bumpStats(player, points: hit.points)
         }
         switch mode {
         case .x01: applyX01(hit, player)
+        case .grandPrix: applyGrandPrix(hit, player)
+        case .blindKiller: applyKiller(hit, player)
+        case .battleship: applyBattleship(hit, player)
+        case .bowling: applyBowling(hit, player)
+        case .englishCricket: applyEnglishCricket(hit, player)
+        case .wildCricket: applyWildCricket(hit, player)
         case .x01Duo: applyX01(hit, player)
         case .freeze01: applyFreeze(hit, player)
         case .cricketDuo: applyCricket(hit, player)
@@ -237,6 +272,84 @@ extension GameEngine {
         if remaining == 0 {
             finishMatch(winner: player, text: "🏆 \(player.name) gagne la partie de \(mode.title) !")
         }
+    }
+
+    // MARK: Grand Prix (double entrée)
+
+    func applyGrandPrix(_ hit: DartHit, _ player: Player) {
+        var opened = openedNumbers[player.id] ?? []
+        if !opened.contains(1) {
+            guard hit.isDouble else {
+                message = "🎬 Double entrée : il faut un DOUBLE pour commencer à marquer, \(player.name) !"
+                return
+            }
+            opened.insert(1)
+            openedNumbers[player.id] = opened
+            message = "🎬 \(player.name) entre en jeu avec un double !"
+        }
+        applyX01(hit, player)
+    }
+
+    // MARK: Bataille Navale
+
+    func applyBattleship(_ hit: DartHit, _ player: Player) {
+        guard let opponent = lineup.first(where: { $0.id != player.id }) else { return }
+        guard let ships = bingoCards[opponent.id], ships.contains(hit.number) else {
+            message = "💦 Dans l'eau pour \(player.name) !"
+            return
+        }
+        var oppMarks = marks[opponent.id] ?? [:]
+        guard (oppMarks[hit.number] ?? 0) < 1 else {
+            message = "Ce bateau est déjà coulé !"
+            return
+        }
+        oppMarks[hit.number] = 1
+        marks[opponent.id] = oppMarks
+        let sunk = ships.filter { (marks[opponent.id]?[$0] ?? 0) >= 1 }.count
+        scores[player.id] = sunk
+        onEvent?(.oneEighty)
+        if sunk >= ships.count {
+            finishMatch(winner: player, text: "🚢🏆 \(player.name) coule les 5 bateaux adverses et gagne la Bataille Navale !")
+        } else {
+            message = "💥 TOUCHÉ ! \(player.name) coule un bateau (\(sunk)/5) !"
+        }
+    }
+
+    // MARK: Bowling
+
+    func applyBowling(_ hit: DartHit, _ player: Player) {
+        let frame = (progress[player.id] ?? 0) + 1
+        guard hit.number == frame else { return }
+        turnPoints = min(10, turnPoints + hit.mult)
+    }
+
+    // MARK: Cricket Anglais
+
+    func applyEnglishCricket(_ hit: DartHit, _ player: Player) {
+        // Le camp qui lance ne marque pas de runs : seuls ses centres
+        // prennent des guichets. Les runs du camp à la batte sont
+        // comptés en fin de tour.
+        guard teamIndex(of: player) != battingSide else { return }
+        if hit.number == 25 {
+            wicketsDown += hit.mult
+            message = "🎯 Guichet pour le camp de \(player.name) ! (\(min(wicketsDown, 10))/10)"
+            if wicketsDown >= 10 { onEvent?(.oneEighty) }
+        }
+    }
+
+    // MARK: Cricket Joker
+
+    func applyWildCricket(_ hit: DartHit, _ player: Player) {
+        if hit.number == wildNumber {
+            let myMarks = marks[player.id] ?? [:]
+            if let target = GameEngine.cricketNumbers.first(where: { (myMarks[$0] ?? 0) < 3 }) {
+                let fake = DartHit(label: hit.label, points: 0, isDouble: hit.isDouble, number: target, mult: hit.mult)
+                message = "🃏 JOKER ! La marque de \(player.name) part sur le \(target == 25 ? "BULL" : "\(target)") !"
+                applyCricket(fake, player)
+                return
+            }
+        }
+        applyCricket(hit, player)
     }
 
     // MARK: Freeze 01 (équipes)
