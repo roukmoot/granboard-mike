@@ -12,9 +12,9 @@ targets:
     info:
       path: GranboardMike/Info.plist
       properties:
-        CFBundleDisplayName: Granboard Mike
-        NSBluetoothAlwaysUsageDescription: "Granboard Mike se connecte en Bluetooth à ta cible Granboard 3S pour lire chaque fléchette."
-        NSLocalNetworkUsageDescription: "Granboard Mike pilote tes lumières Philips Hue sur ton réseau local, sans internet."
+        CFBundleDisplayName: Sacoche Darts
+        NSBluetoothAlwaysUsageDescription: "Sacoche Darts se connecte en Bluetooth à ta cible Granboard 3S pour lire chaque fléchette."
+        NSLocalNetworkUsageDescription: "Sacoche Darts pilote tes lumières Philips Hue sur ton réseau local, sans internet."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIApplicationSceneManifest:
@@ -33,5 +33,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"

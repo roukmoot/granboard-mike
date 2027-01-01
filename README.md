@@ -1,11 +1,15 @@
-# Granboard Mike — prototype V7 🎯
+# Sacoche Darts — prototype V8 🎯
+
+**Sacoche Darts**, le logiciel 100 % local pour Granboard 3S
+(nom choisi par Mike le 2027-01-01 ; identifiant technique inchangé
+`fr.mike.granboard`, donc comptes et records conservés).
 
 Logiciel 100 % local pour la **Granboard 3S** de Mike : l'iPhone lit chaque
 fléchette en Bluetooth, tient les comptes joueurs et les moyennes, pilote les
 **Philips Hue** du réseau local, et l'écran se recopie sur la TV via
 l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
 
-## Ce que contient cette V7
+## Ce que contient cette V8
 
 - **50 jeux**, le meilleur de chaque marque, **tous jouables
   jusqu'à 10 joueurs** (les jeux en camps — Freeze 01, X01 Duo,
@@ -19,6 +23,28 @@ l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
   des deux côtés, équilibrés : 2 joueurs = 1 de chaque côté,
   10 joueurs = 5 de chaque côté, et le joueur en cours s'affiche en
   grand au centre.
+- **Identité « Sacoche Darts » intégrée** : logo officiel
+  validé par Mike (cible façon Granboard 3S — cadre noir,
+  numéros éclairés dans l'ordre officiel, segments noir/blanc,
+  anneaux rouge/vert — typo serif or champagne) en **icône
+  d'appli**, en **écran d'accueil** à l'ouverture (2 s), et en
+  bandeau de marque en haut de l'écran de partie.
+- **Retour au lancement** : un bouton « 🏁 Retour au
+  lancement » ramène à l'écran de lancement (et à son Top 10
+  mis à jour) après une partie.
+- **Mode paysage** : l'écran recopié sur la TV est en
+  paysage — l'appli autorise la rotation (portrait + paysage)
+  et l'écran de partie s'adapte automatiquement au paysage :
+  colonnes de joueurs élargies et score central géant,
+  lisible depuis le canapé.
+- **Classement Top 10 par jeu** : sur l'écran de LANCEMENT
+  uniquement (avant de lancer la partie, jamais pendant la
+  partie), l'écran affiche les 10 meilleurs
+  joueurs pour CE jeu, d'après les records de leurs comptes
+  (le plus haut score, ou le plus bas pour Golf / Golf 18 /
+  Low Score / Cut-Throat ; pour les X01, classement par moyenne,
+  et par victoires pour Killer / Killer Aveugle / Knockout /
+  Suis le Chef). Médailles pour les 3 premiers.
 - **Comptes joueurs avec records** : chaque compte garde ses
   meilleurs scores par jeu (le plus haut, ou le plus bas pour le
   Golf et le Low Score), affichés dans l'onglet Joueurs.
@@ -88,6 +114,7 @@ Première mise en place, depuis le PC Windows :
 5. Sur github.com, onglet **Actions** : la compilation démarre toute
    seule. Au bout de quelques minutes, télécharger l'artefact
    **GranboardMike-ipa** et le dézipper pour obtenir `GranboardMike.ipa`.
+
 Si la compilation échoue (croix rouge), ouvrir le passage en échec et
 envoyer une capture du journal d'erreur : la correction se fait dans le
 code, puis un nouveau Push relance tout.
