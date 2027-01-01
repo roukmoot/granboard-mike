@@ -22,7 +22,7 @@ extension GameEngine {
 
         // Résolutions de fin de tour selon le jeu
         switch mode {
-        case .x01, .x01Duo, .freeze01:
+        case .x01, .x01Duo, .freeze01, .grandPrix:
             if turnTotal == 180 {
                 message = "🎯 180 !!! \(player.name) est en feu !"
                 onEvent?(.oneEighty)
@@ -206,6 +206,47 @@ extension GameEngine {
                     roundTotals = [:]
                 }
             }
+        case .bowling:
+            var gained = turnPoints
+            if gained >= 10 {
+                gained += 5
+                message = "🎳 DIX QUILLES pour \(player.name) : 10 + 5 points bonus !"
+                onEvent?(.oneEighty)
+            } else if gained > 0 {
+                message = "🎳 \(player.name) fait tomber \(gained) quille(s)."
+            }
+            scores[player.id, default: 0] += gained
+            advanceProgress(player)
+        case .englishCricket:
+            if teamIndex(of: player) == battingSide {
+                let runs = max(0, turnTotal - 40)
+                if runs > 0 {
+                    let key = teamLeader(of: player).id
+                    scores[key, default: 0] += runs
+                    message = "🏏 \(player.name) marque \(runs) runs (tour à \(turnTotal)) !"
+                } else {
+                    message = "🏏 Tour à \(turnTotal) : aucun run (il faut dépasser 40)."
+                }
+            }
+            if wicketsDown >= 10 {
+                inningsPlayed += 1
+                if inningsPlayed >= 2 {
+                    let l = lineup
+                    let r0 = score(of: l[0])
+                    let r1 = score(of: l[1])
+                    if r0 == r1 {
+                        message = "🏏 Égalité parfaite : \(r0) runs partout ! Relance une partie."
+                        winnerId = l[0].id
+                        return
+                    }
+                    let winnerPlayer = r0 > r1 ? l[0] : l[1]
+                    finishMatch(winner: winnerPlayer, text: "🏏🏆 \(winnerPlayer.name) et son camp gagnent le Cricket Anglais, \(max(r0, r1)) runs à \(min(r0, r1)) !")
+                    return
+                }
+                battingSide = 1 - battingSide
+                wicketsDown = 0
+                message = "🏏 10 guichets : fin de la manche ! L'autre camp passe à la batte."
+            }
         case .scram:
             let l2 = lineup
             if scramPhase == 0 {
@@ -227,7 +268,13 @@ extension GameEngine {
             resetTurnTrackers()
             if let np2 = currentPlayer { onEvent?(.turnChanged(colorHex: np2.colorHex)) }
             return
-        case .cricket, .cutThroat, .tactics, .cricketDuo:
+        case .cricket, .cutThroat, .tactics, .cricketDuo, .wildCricket:
+            if mode == .wildCricket {
+                let newProgress = (progress[player.id] ?? 0) + 1
+                if lineup.allSatisfy({ ($0.id == player.id ? newProgress : (progress[$0.id] ?? 0)) >= newProgress }) {
+                    wildNumber = GameEngine.cricketNumbers.randomElement() ?? 20
+                }
+            }
             progress[player.id] = (progress[player.id] ?? 0) + 1
             if lineup.allSatisfy({ (progress[$0.id] ?? 0) >= 30 }) {
                 finishByScore(lowestWins: mode == .cutThroat,
@@ -305,7 +352,7 @@ extension GameEngine {
             players[idx].legsWon += 1
         }
         // Jeux en équipes : la victoire compte aussi pour le partenaire.
-        if mode == .x01Duo || mode == .cricketDuo || mode == .freeze01 {
+        if mode == .x01Duo || mode == .cricketDuo || mode == .freeze01 || mode == .englishCricket {
             let l = lineup
             if let li = l.firstIndex(where: { $0.id == winner.id }), l.count == 4 {
                 let partner = l[(li + 2) % 4]
@@ -345,6 +392,10 @@ extension GameEngine {
         leaderTargetMult = snap.leaderTargetMult
         bingoCards = snap.bingoCards
         conquestOwners = snap.conquestOwners
+        battingSide = snap.battingSide
+        wicketsDown = snap.wicketsDown
+        inningsPlayed = snap.inningsPlayed
+        wildNumber = snap.wildNumber
         ballHolder = snap.ballHolder
         balloonTotal = snap.balloonTotal
         balloonLimit = snap.balloonLimit
@@ -399,6 +450,10 @@ extension GameEngine {
             leaderTargetMult: leaderTargetMult,
             bingoCards: bingoCards,
             conquestOwners: conquestOwners,
+            battingSide: battingSide,
+            wicketsDown: wicketsDown,
+            inningsPlayed: inningsPlayed,
+            wildNumber: wildNumber,
             turnPoints: turnPoints,
             turnBeds: turnBeds,
             turnBest: turnBest,
@@ -406,7 +461,7 @@ extension GameEngine {
             missionDone: missionDone,
             message: message,
             winnerId: winnerId
-        )))
+        ))
         if snapshots.count > 300 { snapshots.removeFirst() }
     }
 
