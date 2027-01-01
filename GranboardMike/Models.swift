@@ -61,13 +61,13 @@ enum GameEvent {
 
 enum GameMode: String, CaseIterable, Identifiable {
     // Compétition
-    case x01, cricket, cutThroat, tactics, noScoreCricket, hiddenCricket, freeze01, x01Duo, cricketDuo
+    case x01, cricket, cutThroat, tactics, noScoreCricket, hiddenCricket, freeze01, x01Duo, cricketDuo, grandPrix
     // Jeux de score à plusieurs (façon Gran / Dartslive)
     case countUp, cricketCountUp, eaglesEye, shootOut, halfIt, bermuda, multipleCountUp, lowScore
     // Classiques des pubs
-    case clock, shanghai, killer, golf, baseball, allFives, scram, splitScore, golf18, shanghai20
+    case clock, shanghai, killer, golf, baseball, allFives, scram, splitScore, golf18, shanghai20, englishCricket
     // Fun
-    case ticTacToe, knockout, gotcha, funMission, treasure, survivor, football, luckyBalloon, suddenDeath, blackjack, foxHunt, followLeader, bingo, horseRace, conquest, nineLives, beyondTop
+    case ticTacToe, knockout, gotcha, funMission, treasure, survivor, football, luckyBalloon, suddenDeath, blackjack, foxHunt, followLeader, bingo, horseRace, conquest, nineLives, beyondTop, battleship, bowling, blindKiller, wildCricket
 
     var id: String { rawValue }
 
@@ -117,6 +117,12 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .freeze01: return "Freeze 01 (équipes, Gran)"
         case .x01Duo: return "X01 Duo (équipes)"
         case .cricketDuo: return "Cricket Duo (équipes)"
+        case .grandPrix: return "Grand Prix 501 (double entrée)"
+        case .englishCricket: return "Cricket Anglais (English Cricket)"
+        case .battleship: return "Bataille Navale"
+        case .bowling: return "Bowling"
+        case .blindKiller: return "Killer Aveugle"
+        case .wildCricket: return "Cricket Joker (Wild Card)"
         }
     }
 
@@ -166,6 +172,12 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .freeze01: return "LE jeu d'équipe de Gran, à 4 joueurs (équipes : joueurs 1+3 contre 2+4). Chacun descend son propre score façon X01, mais tu ne peux SORTIR que si le score restant de ton partenaire est plus petit que le total des deux adversaires. Sinon tu es GELÉ : descends ton score sans sortir. Première équipe qui sort gagne."
         case .x01Duo: return "Le X01 en équipes de 2, à 4 joueurs (équipes : joueurs 1+3 contre 2+4). Un seul score par équipe, les partenaires jouent à tour de rôle. Sortie en double, comme au X01."
         case .cricketDuo: return "Le Cricket en équipes de 2, à 4 joueurs (équipes : joueurs 1+3 contre 2+4). Marques et points partagés dans l'équipe. Fermez tout avec le meilleur score d'équipe."
+        case .grandPrix: return "Le format du World Grand Prix : 501 où il faut ENTRER par un double avant de marquer, et sortir par un double. Tant que tu n'as pas touché de double, tes points ne comptent pas !"
+        case .englishCricket: return "Le classique des pubs anglais, à 2 joueurs ou en équipes de 2 (4 joueurs). Un camp est à la BATTE : ses tours marquent des runs (total du tour au-dessus de 40). L'autre camp LANCE : chaque centre prend un guichet (25 = 1, BULL = 2). À 10 guichets, on change de camp. Le plus de runs après les deux manches gagne."
+        case .battleship: return "2 joueurs. L'appli cache 5 bateaux (5 numéros secrets) pour chacun. À ton tour, vise les numéros pour couler les bateaux adverses : touché = un bateau coule. Le premier qui coule les 5 bateaux de l'autre gagne."
+        case .bowling: return "10 manches comme au bowling : la manche N vise le numéro N. Chaque touche fait tomber des quilles (simple 1, double 2, triple 3, 10 quilles max par manche). 10 quilles = 5 points bonus. Le plus gros total gagne."
+        case .blindKiller: return "Le Killer dont PERSONNE ne connaît son numéro, pas même toi ! Touche des doubles au hasard : si c'est le tien, tu deviens Killer (et tu découvres ton numéro). Ensuite, enlève les vies des autres sur leurs doubles. Dernier vivant gagne."
+        case .wildCricket: return "Le Cricket avec un JOKER : à chaque manche, un numéro joker est tiré au hasard. Le toucher pose tes marques sur ton premier numéro pas encore fermé. Points et fermetures comme au Cricket."
         }
     }
 
@@ -178,13 +190,13 @@ enum GameMode: String, CaseIterable, Identifiable {
     }
 
     var isCricket: Bool { self == .cricket || self == .cutThroat }
-    var usesMarksGrid: Bool { isCricket || self == .tactics || self == .noScoreCricket || self == .hiddenCricket || self == .cricketDuo }
+    var usesMarksGrid: Bool { isCricket || self == .tactics || self == .noScoreCricket || self == .hiddenCricket || self == .cricketDuo || self == .wildCricket }
 
     var category: String {
         switch self {
-        case .x01, .cricket, .cutThroat, .tactics, .noScoreCricket, .hiddenCricket, .freeze01, .x01Duo, .cricketDuo: return "Compétition"
-        case .clock, .shanghai, .killer, .golf, .baseball, .allFives, .scram, .splitScore, .golf18, .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda, .multipleCountUp, .shanghai20: return "Classiques"
-        case .ticTacToe, .knockout, .gotcha, .funMission, .treasure, .survivor, .football, .luckyBalloon, .suddenDeath, .blackjack, .lowScore, .foxHunt, .followLeader, .bingo, .horseRace, .conquest, .nineLives, .beyondTop: return "Fun"
+        case .x01, .cricket, .cutThroat, .tactics, .noScoreCricket, .hiddenCricket, .freeze01, .x01Duo, .cricketDuo, .grandPrix: return "Compétition"
+        case .clock, .shanghai, .killer, .golf, .baseball, .allFives, .scram, .splitScore, .golf18, .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda, .multipleCountUp, .shanghai20, .englishCricket: return "Classiques"
+        case .ticTacToe, .knockout, .gotcha, .funMission, .treasure, .survivor, .football, .luckyBalloon, .suddenDeath, .blackjack, .lowScore, .foxHunt, .followLeader, .bingo, .horseRace, .conquest, .nineLives, .beyondTop, .battleship, .bowling, .blindKiller, .wildCricket: return "Fun"
         }
     }
 }
@@ -248,6 +260,10 @@ final class GameEngine: ObservableObject {
     @Published var leaderTargetMult: Int = 0
     @Published var bingoCards: [UUID: Set<Int>] = [:] // Bingo : carte de chaque joueur
     @Published var conquestOwners: [UUID?] = []       // Conquête : propriétaire de chaque numéro 1-20
+    @Published var battingSide: Int = 0               // Cricket Anglais : camp à la batte (0 ou 1)
+    @Published var wicketsDown: Int = 0               // Cricket Anglais : guichets perdus par le camp à la batte
+    @Published var inningsPlayed: Int = 0             // Cricket Anglais : manches terminées
+    @Published var wildNumber: Int = 20               // Cricket Joker : numéro joker de la manche
 
     var onEvent: ((GameEvent) -> Void)?
 
@@ -295,6 +311,10 @@ final class GameEngine: ObservableObject {
         var leaderTargetMult: Int
         var bingoCards: [UUID: Set<Int>]
         var conquestOwners: [UUID?]
+        var battingSide: Int
+        var wicketsDown: Int
+        var inningsPlayed: Int
+        var wildNumber: Int
         var turnPoints: Int
         var turnBeds: Set<Int>
         var turnBest: Int
@@ -357,7 +377,7 @@ final class GameEngine: ObservableObject {
     }
 
     func score(of player: Player) -> Int {
-        if mode == .x01Duo || mode == .cricketDuo, let s = scores[teamLeader(of: player).id] { return s }
+        if mode == .x01Duo || mode == .cricketDuo || mode == .englishCricket, let s = scores[teamLeader(of: player).id] { return s }
         if let s = scores[player.id] { return s }
         switch mode {
         case .x01: return legStartScore
@@ -459,7 +479,7 @@ final class GameEngine: ObservableObject {
         case .splitScore: return GameEngine.halfItTargets.count
         case .golf18: return 18
         case .shanghai20: return 20
-        case .beyondTop: return 10
+        case .beyondTop, .bowling: return 10
         default: return 0
         }
     }
@@ -501,6 +521,9 @@ final class GameEngine: ObservableObject {
             return np >= GameEngine.clockTargets.count ? "🏁" : "🎯 \(GameEngine.clockTargets[np])"
         case .beyondTop: return "\(s) pts"
         case .freeze01: return isFrozen(player) ? "\(s) ❄️" : "\(s)"
+        case .englishCricket: return "\(s) runs"
+        case .battleship: return "🚢 \(s)/5 coulés"
+        case .blindKiller: return String(repeating: "❤️", count: max(lives[player.id] ?? 0, 0)).isEmpty ? "💀" : String(repeating: "❤️", count: max(lives[player.id] ?? 0, 0))
         default: return "\(s)"
         }
     }
@@ -508,7 +531,7 @@ final class GameEngine: ObservableObject {
     func sideCaption(for player: Player) -> String {
         let p = progress[player.id] ?? 0
         switch mode {
-        case .x01: return String(format: "Moy. %.1f · 🏆 %d", player.average3, player.legsWon)
+        case .x01, .grandPrix: return String(format: "Moy. %.1f · 🏆 %d", player.average3, player.legsWon)
         case .cricket, .cutThroat: return "points · 🏆 \(player.legsWon)"
         case .countUp, .eaglesEye, .shootOut: return "manche \(min(p + 1, 8))/8 · 🏆 \(player.legsWon)"
         case .cricketCountUp: return "manche \(min(p + 1, 7))/7 · 🏆 \(player.legsWon)"
@@ -548,6 +571,13 @@ final class GameEngine: ObservableObject {
         case .freeze01: return "Éq. \(teamIndex(of: player) + 1) · \(isFrozen(player) ? "❄️ GELÉ" : "sortie possible") · 🏆 \(player.legsWon)"
         case .x01Duo: return "Éq. \(teamIndex(of: player) + 1) · score d'équipe · 🏆 \(player.legsWon)"
         case .cricketDuo: return "Éq. \(teamIndex(of: player) + 1) · points d'équipe · 🏆 \(player.legsWon)"
+        case .englishCricket: return teamIndex(of: player) == battingSide ? "🏏 à la batte · guichets perdus : \(wicketsDown)/10 · 🏆 \(player.legsWon)" : "🎯 au lancer · 🏆 \(player.legsWon)"
+        case .battleship:
+            let mine = (bingoCards[player.id] ?? []).filter { (marks[player.id]?[$0] ?? 0) >= 1 }.count
+            return "mes bateaux coulés : \(mine)/5 · 🏆 \(player.legsWon)"
+        case .bowling: return "manche \(min(p + 1, 10))/10 · 🎳 · 🏆 \(player.legsWon)"
+        case .blindKiller: return isKiller[player.id] == true ? "numéro \(assignedNumber[player.id] ?? 0) · KILLER 😈 · 🏆 \(player.legsWon)" : "numéro secret ❓ · 🏆 \(player.legsWon)"
+        case .wildCricket: return "points · 🃏 joker : \(wildNumber == 25 ? "BULL" : "\(wildNumber)") · 🏆 \(player.legsWon)"
         }
     }
 
@@ -555,7 +585,7 @@ final class GameEngine: ObservableObject {
     func centerInfo(for player: Player) -> String? {
         let p = progress[player.id] ?? 0
         switch mode {
-        case .x01, .x01Duo:
+        case .x01, .x01Duo, .grandPrix:
             return legInProgress ? checkoutHint(for: score(of: player)).map { "Sortie : \($0)" } : nil
         case .freeze01:
             let hint = checkoutHint(for: score(of: player)).map { "Sortie : \($0)" } ?? "descends ton score"
@@ -596,7 +626,7 @@ final class GameEngine: ObservableObject {
             return scramPhase == 0
                 ? "Manche \(scramRound)/4 — tu BLOQUES : touche les numéros à fermer"
                 : "Manche \(scramRound)/4 — tu MARQUES sur les numéros ouverts (fermés : \(scramClosed.sorted().map { $0 == 25 ? "BULL" : "\($0)" }.joined(separator: ", ")))"
-        case .survivor: return "Manche \(min(p + 1, 8))/8 — centre = points en moins pour les autres !""
+        case .survivor: return "Manche \(min(p + 1, 8))/8 — centre = points en moins pour les autres !"
         case .noScoreCricket: return "Ferme les 7 cibles en premier — aucun point, que des marques !"
         case .hiddenCricket: return "Cibles secrètes : touche pour révéler, ferme et marque comme au Cricket"
         case .multipleCountUp: return "Manche \(min(p + 1, 8))/8 — fléchette 1 ×1, fléchette 2 ×2, fléchette 3 ×3 !"
@@ -639,6 +669,21 @@ final class GameEngine: ObservableObject {
             return p < GameEngine.clockTargets.count ? "Touche \(targetLabel(GameEngine.clockTargets[p])) — un tour sans toucher = une vie en moins (❤️×\(lives[player.id] ?? 0))" : nil
         case .shanghai20: return "Manche \(min(p + 1, 20))/20 — vise le \(min(p + 1, 20))"
         case .beyondTop: return "À battre : plus de \(knockTarget ?? 30) points ce tour, sinon une vie en moins !"
+        case .englishCricket:
+            return teamIndex(of: player) == battingSide
+                ? "🏏 Ton camp est à la BATTE : dépasse 40 points ce tour pour marquer des runs !"
+                : "🎯 Ton camp LANCE : vise le centre pour prendre des guichets (\(wicketsDown)/10) !"
+        case .battleship:
+            let sunkByMe = score(of: player)
+            let mySunk = (bingoCards[player.id] ?? []).filter { (marks[player.id]?[$0] ?? 0) >= 1 }.count
+            return "Bateaux adverses coulés : \(sunkByMe)/5 · Tes bateaux coulés : \(mySunk)/5 — vise les numéros !"
+        case .bowling: return "Manche \(min(p + 1, 10))/10 — vise le \(min(p + 1, 10)) : simple 1 quille, double 2, triple 3 !"
+        case .blindKiller:
+            if eliminated.contains(player.id) { return "Éliminé 💀" }
+            return isKiller[player.id] == true
+                ? "Tu es KILLER 😈 (ton numéro : \(assignedNumber[player.id] ?? 0)) — vise les doubles des autres !"
+                : "Ton numéro est SECRET ❓ — touche des doubles : si c'est le tien, tu deviens Killer !"
+        case .wildCricket: return "🃏 JOKER de la manche : le \(wildNumber == 25 ? "BULL" : "\(wildNumber)") — le toucher marque sur ton premier numéro ouvert !"
         }
     }
 }
