@@ -111,7 +111,36 @@ extension GameEngine {
                 onEvent?(.oneEighty)
             }
             advanceProgress(player)
-        case .cricket, .cutThroat:
+        case .survivor, .targetT20:
+            advanceProgress(player)
+        case .checkoutChallenge:
+            advanceProgress(player)
+            let np = progress[player.id] ?? 0
+            if np < GameEngine.checkoutTargets.count {
+                challengeLeft[player.id] = GameEngine.checkoutTargets[np]
+            }
+        case .scram:
+            let l2 = lineup
+            if scramPhase == 0 {
+                scramPhase = 1
+                currentIndex = (currentIndex + 1) % max(l2.count, 1)
+                message = "🚧 Numéros fermés : \(scramClosed.sorted().map { $0 == 25 ? "BULL" : "\($0)" }.joined(separator: ", ")). À l'autre de marquer !"
+            } else {
+                scramPhase = 0
+                scramClosed = []
+                scramRound += 1
+                if scramRound > 4 {
+                    finishByScore(lowestWins: false, text: nil)
+                    return
+                }
+                currentIndex = (scramRound - 1) % max(l2.count, 1)
+                message = "Manche \(scramRound)/4 — au bloqueur !"
+            }
+            dartsThisTurn = []
+            resetTurnTrackers()
+            if let np2 = currentPlayer { onEvent?(.turnChanged(colorHex: np2.colorHex)) }
+            return
+        case .cricket, .cutThroat, .tactics:
             progress[player.id] = (progress[player.id] ?? 0) + 1
             if lineup.allSatisfy({ (progress[$0.id] ?? 0) >= 30 }) {
                 finishByScore(lowestWins: mode == .cutThroat,
@@ -195,6 +224,10 @@ extension GameEngine {
         eliminated = snap.eliminated
         finished = snap.finished
         ticOwners = snap.ticOwners
+        challengeLeft = snap.challengeLeft
+        scramPhase = snap.scramPhase
+        scramClosed = snap.scramClosed
+        scramRound = snap.scramRound
         knockTarget = snap.knockTarget
         currentMission = snap.currentMission
         treasureHidden = snap.treasureHidden
@@ -225,6 +258,10 @@ extension GameEngine {
             eliminated: eliminated,
             finished: finished,
             ticOwners: ticOwners,
+            challengeLeft: challengeLeft,
+            scramPhase: scramPhase,
+            scramClosed: scramClosed,
+            scramRound: scramRound,
             knockTarget: knockTarget,
             currentMission: currentMission,
             treasureHidden: treasureHidden,
