@@ -1,0 +1,43 @@
+name: Compiler GranboardMike (IPA non signé pour SideStore)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+
+      - name: Générer le projet Xcode
+        run: xcodegen generate
+
+      - name: Compiler pour iPhone (sans signature, SideStore signera)
+        run: |
+          xcodebuild \
+            -project GranboardMike.xcodeproj \
+            -scheme GranboardMike \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Emballer en .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/GranboardMike.app Payload/
+          zip -r GranboardMike.ipa Payload
+
+      - name: Publier le .ipa téléchargeable
+        uses: actions/upload-artifact@v4
+        with:
+          name: GranboardMike-ipa
+          path: GranboardMike.ipa
