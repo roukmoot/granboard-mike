@@ -1,30 +1,49 @@
-# Granboard Mike — prototype V4 🎯
+# Granboard Mike — prototype V5 🎯
 
 Logiciel 100 % local pour la **Granboard 3S** de Mike : l'iPhone lit chaque
 fléchette en Bluetooth, tient les comptes joueurs et les moyennes, pilote les
 **Philips Hue** du réseau local, et l'écran se recopie sur la TV via
 l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
 
-## Ce que contient cette V4
+## Ce que contient cette V5
 
-- **27 jeux**, le meilleur de chaque marque, choisis après étude des
+- **44 jeux**, le meilleur de chaque marque, choisis après étude des
   catalogues officiels (Gran, Dartslive, cibles électroniques, applis
-  des champions) — de 1 à 10 joueurs selon le jeu (sélection dans
-  l'onglet Joueurs, dans l'ordre de lancer), bouton « Annuler » pour
-  corriger une fléchette. À l'écran, les scores se répartissent des
-  deux côtés, équilibrés : 2 joueurs = 1 de chaque côté, 10 joueurs =
-  5 de chaque côté, et le joueur en cours s'affiche en grand au centre.
+  des champions). **Aucun jeu d'entraînement** : que des jeux à jouer
+  entre amis ou en solo. De 1 à 10 joueurs selon le jeu (sélection
+  dans l'onglet Joueurs, dans l'ordre de lancer), bouton « Annuler »
+  pour corriger une fléchette. À l'écran, les scores se répartissent
+  des deux côtés, équilibrés : 2 joueurs = 1 de chaque côté,
+  10 joueurs = 5 de chaque côté, et le joueur en cours s'affiche en
+  grand au centre.
   - **Compétition** : X01 (301 / 501 / 701 / 901, sortie en double,
     sorties conseillées), Cricket, Cricket Cut-Throat,
-    Tactics (Mickey Mouse, le Cricket XXL).
-  - **Entraînement** (façon Gran / Dartslive) : Count-Up, Cricket
-    Count-Up, Eagle's Eye, Shoot Out, Half-It, Bermuda Triangle,
-    Bob's 27, Cible T20, Tour des Doubles, Défi Sorties.
-  - **Classiques des pubs** : Horloge, Shanghai, Killer, Golf,
-    Baseball, All Fives (51 par 5), Scram.
+    Tactics (Mickey Mouse, le Cricket XXL), Cricket Sans Points,
+    Hidden Cricket (cibles secrètes, façon Gran), et les jeux en
+    équipes de 2 (à 4 joueurs, équipes = joueurs 1+3 contre 2+4) :
+    Freeze 01 (le jeu d'équipe de Gran : impossible de sortir si ton
+    partenaire est « gelé »), X01 Duo et Cricket Duo (score et marques
+    partagés par équipe).
+  - **Classiques des pubs** : Horloge, Shanghai, Killer, Golf
+    9 et 18 trous, Baseball, All Fives (51 par 5), Scram,
+    Split Score (départ 40, rater divise par deux), et les jeux de
+    score des bars Gran / Dartslive : Count-Up, Cricket Count-Up,
+    Eagle's Eye, Shoot Out, Half-It, Bermuda Triangle,
+    Count-Up Multiple (2e fléchette ×2, 3e ×3), Grand Shanghai
+    (le Shanghai en 20 manches).
   - **Fun** : Morpion, Knockout, Gotcha 301, Fun Mission (façon Gran),
     Chasse au trésor (indices de chaleur sur la cible), Survivor
-    (les centres enlèvent des points aux adversaires).
+    (les centres enlèvent des points aux adversaires), Football
+    (le centre donne le ballon, les doubles sont des buts),
+    Lucky Balloon (le ballon commun éclate… éliminé !),
+    Mort Subite (le plus petit total de la manche sort),
+    Blackjack 21 (21 pile = 30 points, plus = 0), Low Score
+    (le plus petit total gagne, un raté coûte 60), Chasse au Renard
+    (la poursuite autour du cadran), Suis le Chef (copie le segment
+    du chef ou perds une vie), Bingo (carte de 6 numéros), Course de
+    Chevaux, Conquête (3 touches pour prendre un territoire),
+    Horloge à Vies, Beyond Top (façon Gran : bats le score précédent
+    ou perds une de tes 6 vies).
 - **Cible Granboard en Bluetooth** : chaque impact est lu automatiquement
   (table complète des 82 segments : simples, doubles, triples, 25, BULL).
   Le bouton reset de la cible passe au joueur suivant.
