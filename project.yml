@@ -1,0 +1,37 @@
+name: GranboardMike
+options:
+  bundleIdPrefix: fr.mike
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  GranboardMike:
+    type: application
+    platform: iOS
+    sources:
+      - GranboardMike
+    info:
+      path: GranboardMike/Info.plist
+      properties:
+        CFBundleDisplayName: Granboard Mike
+        NSBluetoothAlwaysUsageDescription: "Granboard Mike se connecte en Bluetooth à ta cible Granboard 3S pour lire chaque fléchette."
+        NSLocalNetworkUsageDescription: "Granboard Mike pilote tes lumières Philips Hue sur ton réseau local, sans internet."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.mike.granboard
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
