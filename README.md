@@ -1,13 +1,13 @@
-# Granboard Mike — prototype V5 🎯
+# Granboard Mike — prototype V6 🎯
 
 Logiciel 100 % local pour la **Granboard 3S** de Mike : l'iPhone lit chaque
 fléchette en Bluetooth, tient les comptes joueurs et les moyennes, pilote les
 **Philips Hue** du réseau local, et l'écran se recopie sur la TV via
 l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
 
-## Ce que contient cette V5
+## Ce que contient cette V6
 
-- **44 jeux**, le meilleur de chaque marque, choisis après étude des
+- **50 jeux**, le meilleur de chaque marque, choisis après étude des
   catalogues officiels (Gran, Dartslive, cibles électroniques, applis
   des champions). **Aucun jeu d'entraînement** : que des jeux à jouer
   entre amis ou en solo. De 1 à 10 joueurs selon le jeu (sélection
@@ -23,14 +23,16 @@ l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
     équipes de 2 (à 4 joueurs, équipes = joueurs 1+3 contre 2+4) :
     Freeze 01 (le jeu d'équipe de Gran : impossible de sortir si ton
     partenaire est « gelé »), X01 Duo et Cricket Duo (score et marques
-    partagés par équipe).
+    partagés par équipe), Grand Prix 501 (le format du World
+    Grand Prix : double entrée, double sortie).
   - **Classiques des pubs** : Horloge, Shanghai, Killer, Golf
     9 et 18 trous, Baseball, All Fives (51 par 5), Scram,
     Split Score (départ 40, rater divise par deux), et les jeux de
     score des bars Gran / Dartslive : Count-Up, Cricket Count-Up,
     Eagle's Eye, Shoot Out, Half-It, Bermuda Triangle,
     Count-Up Multiple (2e fléchette ×2, 3e ×3), Grand Shanghai
-    (le Shanghai en 20 manches).
+    (le Shanghai en 20 manches), Cricket Anglais (batte et lancer,
+    à 2 ou en équipes de 2).
   - **Fun** : Morpion, Knockout, Gotcha 301, Fun Mission (façon Gran),
     Chasse au trésor (indices de chaleur sur la cible), Survivor
     (les centres enlèvent des points aux adversaires), Football
@@ -43,7 +45,10 @@ l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
     du chef ou perds une vie), Bingo (carte de 6 numéros), Course de
     Chevaux, Conquête (3 touches pour prendre un territoire),
     Horloge à Vies, Beyond Top (façon Gran : bats le score précédent
-    ou perds une de tes 6 vies).
+    ou perds une de tes 6 vies), Bataille Navale (5 bateaux secrets
+    à couler), Bowling (10 manches, des quilles), Killer Aveugle
+    (ton numéro est secret, même pour toi), Cricket Joker
+    (un numéro joker par manche qui marque où tu veux).
 - **Cible Granboard en Bluetooth** : chaque impact est lu automatiquement
   (table complète des 82 segments : simples, doubles, triples, 25, BULL).
   Le bouton reset de la cible passe au joueur suivant.
