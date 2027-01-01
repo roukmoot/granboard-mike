@@ -1,14 +1,18 @@
-# Granboard Mike — prototype V1 🎯
+# Granboard Mike — prototype V2 🎯
 
 Logiciel 100 % local pour la **Granboard 3S** de Mike : l'iPhone lit chaque
 fléchette en Bluetooth, tient les comptes joueurs et les moyennes, pilote les
 **Philips Hue** du réseau local, et l'écran se recopie sur la TV via
 l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
 
-## Ce que contient cette V1
+## Ce que contient cette V2
 
-- **Partie 501** à 2 joueurs, sortie en double, bust géré, bouton
+- **Parties 301 et 501**, de 2 à 10 joueurs (sélection dans l'onglet
+  Joueurs, dans l'ordre de lancer), sortie en double, bust géré, bouton
   « Annuler » pour corriger une fléchette, sorties conseillées affichées.
+  À l'écran, les scores se répartissent des deux côtés, équilibrés :
+  2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté, et le
+  joueur en cours s'affiche en grand au centre.
 - **Cible Granboard en Bluetooth** : chaque impact est lu automatiquement
   (table complète des 82 segments : simples, doubles, triples, 25, BULL).
   Le bouton reset de la cible passe au joueur suivant.
