@@ -342,7 +342,7 @@ extension GameEngine {
         let bestScore = score(of: best)
         let tied = l.filter { score(of: $0) == bestScore }.count > 1
         finishMatch(winner: best,
-                    text: text ?? "🏆 \(best.name) gagne la partie de \(mode.title)\(tied ? " (égalité en tête, premier cité)" : "") !")
+                    text: "🏆 \(best.name) gagne la partie de \(mode.title)\(tied ? " (égalité en tête, premier cité)" : "") !")
     }
     // MARK: Annulation
 
