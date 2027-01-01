@@ -43,7 +43,7 @@ struct GameView: View {
     @ObservedObject var ble: GranboardBLE
     @State private var multiplier: Int = 1
 
-    private let categories = ["Compétition", "Entraînement", "Classiques", "Fun"]
+    private let categories = ["Compétition", "Classiques", "Fun"]
 
     var body: some View {
         ScrollView {
@@ -70,7 +70,7 @@ struct GameView: View {
                 }
                 .disabled(engine.legInProgress)
 
-                if engine.mode == .x01 {
+                if engine.mode == .x01 || engine.mode == .x01Duo || engine.mode == .freeze01 {
                     Picker("Distance", selection: $engine.startScoreSetting) {
                         Text("301").tag(301)
                         Text("501").tag(501)
@@ -227,9 +227,9 @@ struct GameView: View {
                 VStack(spacing: 2) {
                     Text(engine.markLabel(n))
                         .font(.caption2.bold())
-                    Text(markSymbol(engine.marks[player.id]?[n] ?? 0))
+                    Text(markSymbol(engine.marks[engine.marksKey(for: player)]?[n] ?? 0))
                         .font(.title3.bold())
-                        .foregroundColor((engine.marks[player.id]?[n] ?? 0) >= 3 ? .green : .primary)
+                        .foregroundColor((engine.marks[engine.marksKey(for: player)]?[n] ?? 0) >= 3 ? .green : .primary)
                 }
                 .frame(width: 42, height: 52)
                 .background(Color.white.opacity(0.08))
@@ -321,7 +321,7 @@ struct PlayersView: View {
                             }
                         }
                     }
-                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. La plupart des jeux demandent 2 joueurs minimum ; Bob's 27, l'Horloge et les Count-Up se jouent aussi seul, et le Morpion et Scram à 2 pile. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
+                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. La plupart des jeux demandent 2 joueurs minimum ; l'Horloge et les Count-Up se jouent aussi seul, et le Morpion et Scram à 2 pile ; la Mort Subite demande au moins 3 joueurs. Les jeux en équipes (Freeze 01, X01 Duo, Cricket Duo) se jouent à 4 pile : les joueurs 1 et 3 forment une équipe, les 2 et 4 l'autre. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
