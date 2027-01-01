@@ -1,691 +1,691 @@
 import SwiftUI
 
-// MARK: - Déroulement d'une partie
+// MARK: - Démarrage d'une partie et routage des fléchettes
 
 extension GameEngine {
 
     func startMatch() {
         let l = lineup
-        guard l.count >= mode.minPlayers else {
-            message = mode.minPlayers == 1
-                ? "Il faut au moins un joueur."
-                : "Il faut au moins \(mode.minPlayers) joueurs pour \(mode.title)."
+        guard !l.isEmpty else {
+            message = "Choisis au moins un joueur dans l'onglet Joueurs."
             return
         }
-        if (mode == .ticTacToe || mode == .scram || mode == .battleship) && l.count != 2 {
-            message = "\(mode.title) se joue à 2 joueurs pile."
+        if (mode == .freeze01 || mode == .x01Duo || mode == .cricketDuo) && (l.count < 4 || l.count % 2 != 0) {
+            message = "\(mode.title) se joue en deux camps : 4, 6, 8 ou 10 joueurs (positions impaires contre paires)."
             return
         }
-        if mode == .englishCricket && l.count != 2 && l.count != 4 {
-            message = "Le Cricket Anglais se joue à 2 joueurs, ou à 4 en équipes de 2."
+        if l.count < mode.minPlayers {
+            message = "\(mode.title) demande au moins \(mode.minPlayers) joueurs."
             return
         }
-        if (mode == .freeze01 || mode == .x01Duo || mode == .cricketDuo) && l.count != 4 {
-            message = "\(mode.title) se joue à 4 joueurs pile : 2 équipes de 2 (joueurs 1+3 contre 2+4)."
+        if l.count > 10 {
+            message = "10 joueurs maximum."
             return
         }
-        scores = [:]; marks = [:]; progress = [:]; lives = [:]
-        isKiller = [:]; assignedNumber = [:]; openedNumbers = [:]
-        eliminated = []; finished = []
-        ticOwners = []; knockTarget = nil; currentMission = nil
+
+        legStartScore = startScoreSetting
+        scores = [:]
+        marks = [:]
+        progress = [:]
+        lives = [:]
+        isKiller = [:]
+        assignedNumber = [:]
+        openedNumbers = [:]
+        eliminated = []
+        finished = []
+        ticTargets = []
+        ticOwners = []
+        knockTarget = nil
+        currentMission = nil
         treasureRound = 1
-        scramPhase = 0; scramClosed = []; scramRound = 1
-        hiddenTargets = []; ballHolder = nil
-        balloonTotal = 0; balloonLimit = Int.random(in: 350...550); balloonPopped = false
+        scramPhase = 0
+        scramClosed = []
+        scramRound = 1
+        hiddenTargets = []
+        ballHolder = nil
+        balloonTotal = 0
+        balloonLimit = Int.random(in: 300...700)
+        balloonPopped = false
         roundTotals = [:]
-        foxId = nil; leaderId = nil; leaderTargetNumber = 0; leaderTargetMult = 0
-        bingoCards = [:]; conquestOwners = []
-        battingSide = 0; wicketsDown = 0; inningsPlayed = 0; wildNumber = 20
+        foxId = nil
+        leaderId = nil
+        leaderTargetNumber = 0
+        leaderTargetMult = 0
+        bingoCards = [:]
+        conquestOwners = Array(repeating: nil, count: 20)
+        battingSide = 0
+        wicketsDown = 0
+        inningsPlayed = 0
+        wildNumber = 20
+        snapshots = []
+        winnerId = nil
         currentIndex = 0
         dartsThisTurn = []
-        winnerId = nil
-        snapshots = []
-        resetTurnTrackers()
-
-        switch mode {
-        case .x01:
-            legStartScore = startScoreSetting
-            for p in l { scores[p.id] = legStartScore }
-            turnStartScore = legStartScore
-        case .killer:
-            let numbers = Array(1...20).shuffled()
-            for (i, p) in l.enumerated() {
-                scores[p.id] = 0; lives[p.id] = 3; isKiller[p.id] = false
-                assignedNumber[p.id] = numbers[i % numbers.count]
-            }
-        case .knockout:
-            for p in l { scores[p.id] = 0; lives[p.id] = 3 }
-        case .ticTacToe:
-            for p in l { scores[p.id] = 0 }
-            ticTargets = [20, 19, 18, 17, 25, 16, 15, 14, 13]
-            ticOwners = Array(repeating: nil, count: 9)
-        case .treasure:
-            for p in l { scores[p.id] = 0 }
-            treasureHidden = Int.random(in: 1...20)
-        case .cricket, .cutThroat:
-            for p in l {
-                scores[p.id] = 0; progress[p.id] = 0
-                marks[p.id] = Dictionary(uniqueKeysWithValues: GameEngine.cricketNumbers.map { ($0, 0) })
-            }
-        case .tactics:
-            for p in l {
-                scores[p.id] = 0; progress[p.id] = 0
-                marks[p.id] = Dictionary(uniqueKeysWithValues: GameEngine.tacticsTargets.map { ($0, 0) })
-            }
-        case .noScoreCricket:
-            for p in l {
-                scores[p.id] = 0; progress[p.id] = 0
-                marks[p.id] = Dictionary(uniqueKeysWithValues: GameEngine.cricketNumbers.map { ($0, 0) })
-            }
-        case .hiddenCricket:
-            hiddenTargets = Array((10...20).shuffled().prefix(6)).sorted(by: >) + [25]
-            for p in l {
-                scores[p.id] = 0; progress[p.id] = 0
-                marks[p.id] = Dictionary(uniqueKeysWithValues: hiddenTargets.map { ($0, 0) })
-            }
-        case .splitScore:
-            for p in l { scores[p.id] = 40; progress[p.id] = 0 }
-        case .foxHunt:
-            foxId = l[0].id
-            for p in l { scores[p.id] = 0; progress[p.id] = 0 }
-        case .followLeader:
-            leaderId = l[0].id
-            for p in l { scores[p.id] = 0; lives[p.id] = 3 }
-        case .bingo:
-            for p in l {
-                scores[p.id] = 0
-                bingoCards[p.id] = Set(Array((1...20).shuffled().prefix(6)))
-                marks[p.id] = [:]
-            }
-        case .horseRace:
-            let numbers = Array(1...20).shuffled()
-            for (i, p) in l.enumerated() {
-                scores[p.id] = 0
-                assignedNumber[p.id] = numbers[i % numbers.count]
-            }
-        case .conquest:
-            conquestOwners = Array(repeating: nil, count: 20)
-            for p in l { scores[p.id] = 0; marks[p.id] = [:] }
-        case .nineLives:
-            for p in l { scores[p.id] = 0; progress[p.id] = 0; lives[p.id] = 3 }
-        case .beyondTop:
-            knockTarget = 30
-            for p in l { scores[p.id] = 0; progress[p.id] = 0; lives[p.id] = 6 }
-        case .grandPrix:
-            legStartScore = startScoreSetting
-            for p in l { scores[p.id] = legStartScore }
-            turnStartScore = legStartScore
-        case .blindKiller:
-            let blindNumbers = Array(1...20).shuffled()
-            for (i, p) in l.enumerated() {
-                scores[p.id] = 0; lives[p.id] = 3; isKiller[p.id] = false
-                assignedNumber[p.id] = blindNumbers[i % blindNumbers.count]
-            }
-        case .battleship:
-            for p in l {
-                scores[p.id] = 0
-                bingoCards[p.id] = Set(Array((1...20).shuffled().prefix(5)))
-                marks[p.id] = [:]
-            }
-        case .englishCricket:
-            for p in l { scores[p.id] = 0; progress[p.id] = 0 }
-        case .wildCricket:
-            wildNumber = GameEngine.cricketNumbers.randomElement() ?? 20
-            for p in l {
-                scores[p.id] = 0; progress[p.id] = 0
-                marks[p.id] = Dictionary(uniqueKeysWithValues: GameEngine.cricketNumbers.map { ($0, 0) })
-            }
-        case .freeze01:
-            legStartScore = startScoreSetting
-            for p in l { scores[p.id] = legStartScore }
-            turnStartScore = legStartScore
-        case .x01Duo:
-            legStartScore = startScoreSetting
-            for p in l { scores[p.id] = 0; progress[p.id] = 0 }
-            scores[teamLeader(of: l[0]).id] = legStartScore
-            scores[teamLeader(of: l[1]).id] = legStartScore
-            turnStartScore = legStartScore
-        case .cricketDuo:
-            for p in l { scores[p.id] = 0; progress[p.id] = 0 }
-            for leader in [l[0], l[1]] {
-                marks[leader.id] = Dictionary(uniqueKeysWithValues: GameEngine.cricketNumbers.map { ($0, 0) })
-            }
-        default:
-            for p in l { scores[p.id] = 0; progress[p.id] = 0 }
-        }
-        if mode == .funMission { drawMission() }
-        message = "\(mode.title) — à \(l[0].name) de lancer !"
-        onEvent?(.turnChanged(colorHex: l[0].colorHex))
-    }
-
-    func resetTurnTrackers() {
+        turnStartScore = legStartScore
         turnPoints = 0
         turnBeds = []
         turnBest = 99
         turnHits = 0
         missionDone = false
-        if let current = currentPlayer { turnStartScore = score(of: current) }
-    }
 
-    // MARK: Réception d'une fléchette
-
-    func addDart(_ hit: DartHit) {
-        guard legInProgress, let player = currentPlayer else { return }
-        guard !eliminated.contains(player.id), !finished.contains(player.id) else { return }
-        guard dartsThisTurn.count < 3 else { return }
-        pushSnapshot()
-        applyDart(hit, for: player)
-        if winnerId != nil { return }
-        if dartsThisTurn.count == 3 { endTurn() }
-    }
-
-    func applyDart(_ hit: DartHit, for player: Player) {
-        let messageBefore = message
-        dartsThisTurn.append(hit)
-        if mode == .x01 || mode == .x01Duo || mode == .freeze01 || mode == .grandPrix {
-            bumpStats(player, points: hit.points)
+        for p in l {
+            scores[p.id] = 0
+            progress[p.id] = 0
+            marks[p.id] = [:]
         }
         switch mode {
+        case .x01, .freeze01, .grandPrix:
+            for p in l { scores[p.id] = legStartScore }
+        case .x01Duo:
+            for p in [l[0], l[1]] { scores[p.id] = legStartScore }
+        case .gotcha:
+            for p in l { scores[p.id] = 0 }
+        case .killer, .blindKiller:
+            var numbers = Array(1...20).shuffled()
+            for p in l {
+                lives[p.id] = 3
+                assignedNumber[p.id] = numbers.popLast() ?? 20
+                isKiller[p.id] = false
+            }
+        case .knockout, .followLeader:
+            for p in l { lives[p.id] = 3 }
+        case .beyondTop:
+            for p in l { lives[p.id] = 6 }
+            knockTarget = 30
+        case .nineLives:
+            for p in l { lives[p.id] = 3 }
+        case .splitScore:
+            for p in l { scores[p.id] = 40 }
+        case .ticTacToe:
+            ticTargets = Array(1...20).shuffled().prefix(8).map { $0 } + [25]
+            ticOwners = Array(repeating: nil, count: 9)
+        case .funMission:
+            currentMission = makeMission()
+        case .treasure:
+            treasureHidden = Int.random(in: 1...20)
+        case .hiddenCricket:
+            hiddenTargets = Array(Array(10...20).shuffled().prefix(6)) + [25]
+        case .foxHunt:
+            foxId = l[0].id
+        case .followLeader:
+            leaderId = l[0].id
+        case .bingo, .battleship:
+            for p in l { bingoCards[p.id] = Set(Array(1...20).shuffled().prefix(6)) }
+            if mode == .battleship {
+                for p in l { bingoCards[p.id] = Set(Array(1...20).shuffled().prefix(5)) }
+            }
+        case .horseRace:
+            var nums = Array(1...20).shuffled()
+            for p in l { assignedNumber[p.id] = nums.popLast() ?? 20 }
+        case .englishCricket:
+            battingSide = 0
+        default:
+            break
+        }
+
+        if let first = l.first {
+            message = "🎯 \(mode.title) — à \(first.name) de commencer !"
+            onEvent?(.turnChanged(colorHex: first.colorHex))
+        }
+    }
+    /// Point d'entrée de chaque fléchette (cible Bluetooth ou saisie manuelle).
+    func addDart(_ hit: DartHit) {
+        guard legInProgress, let player = currentPlayer else { return }
+        if finished.contains(player.id) || eliminated.contains(player.id) {
+            endTurnFromBoard()
+            return
+        }
+        if dartsThisTurn.count >= 3 { return }
+        pushSnapshot()
+        dartsThisTurn.append(hit)
+
+        // Suivi des statistiques du 501 pour la moyenne
+        if mode == .x01 {
+            if let idx = players.firstIndex(where: { $0.id == player.id }) {
+                players[idx].dartsThrown += 1
+                players[idx].totalPoints += hit.points
+            }
+        }
+
+        switch mode {
         case .x01: applyX01(hit, player)
-        case .grandPrix: applyGrandPrix(hit, player)
-        case .blindKiller: applyKiller(hit, player)
-        case .battleship: applyBattleship(hit, player)
-        case .bowling: applyBowling(hit, player)
-        case .englishCricket: applyEnglishCricket(hit, player)
-        case .wildCricket: applyWildCricket(hit, player)
-        case .x01Duo: applyX01(hit, player)
-        case .freeze01: applyFreeze(hit, player)
-        case .cricketDuo: applyCricket(hit, player)
-        case .cricket, .cutThroat: applyCricket(hit, player)
-        case .countUp: scores[player.id, default: 0] += hit.points
-        case .cricketCountUp:
-            let target = GameEngine.cricketCountUpTargets[min(progress[player.id] ?? 0, 6)]
-            if hit.number == target { scores[player.id, default: 0] += hit.points }
-        case .eaglesEye:
-            if hit.number == 25 { scores[player.id, default: 0] += hit.points }
-        case .shootOut: applyShootOut(hit, player)
-        case .halfIt: applySequence(hit, player, targets: GameEngine.halfItTargets)
-        case .bermuda: applySequence(hit, player, targets: GameEngine.bermudaTargets)
-        case .clock: applyClock(hit, player)
-        case .shanghai: applyShanghai(hit, player)
-        case .golf: applyGolf(hit, player)
-        case .baseball:
-            let inning = (progress[player.id] ?? 0) + 1
-            if hit.number == inning { scores[player.id, default: 0] += hit.mult }
-        case .allFives: break // compté en fin de tour
-        case .killer: applyKiller(hit, player)
-        case .knockout: break // compté en fin de tour
-        case .ticTacToe: applyTicTacToe(hit, player)
-        case .gotcha: applyGotcha(hit, player)
-        case .funMission: checkMissionDart(hit, player)
-        case .treasure: applyTreasure(hit, player)
+        case .cricket, .noScoreCricket, .hiddenCricket, .cricketDuo, .wildCricket: applyCricket(hit, player)
         case .tactics: applyTactics(hit, player)
-        case .survivor: applySurvivor(hit, player)
+        case .cutThroat: applyCutThroat(hit, player)
+        case .countUp, .multipleCountUp, .lowScore: applyCountUpFamily(hit, player)
+        case .cricketCountUp: applyCricketCountUp(hit, player)
+        case .eaglesEye: applyEaglesEye(hit, player)
+        case .shootOut: applyShootOut(hit, player)
+        case .halfIt, .bermuda, .splitScore: applyHalving(hit, player)
+        case .clock: applyClock(hit, player)
+        case .shanghai, .shanghai20: applyShanghai(hit, player)
+        case .killer: applyKiller(hit, player, blind: false)
+        case .blindKiller: applyKiller(hit, player, blind: true)
+        case .golf, .golf18: applyGolf(hit, player)
+        case .baseball: applyBaseball(hit, player)
+        case .allFives: applyAllFives(hit, player)
         case .scram: applyScram(hit, player)
-        case .noScoreCricket: applyNoScoreCricket(hit, player)
-        case .hiddenCricket: applyCricket(hit, player, numbers: hiddenTargets.isEmpty ? GameEngine.cricketNumbers : hiddenTargets)
-        case .multipleCountUp:
-            let dartIndex = dartsThisTurn.count  // 1, 2 puis 3 (fléchette déjà ajoutée)
-            scores[player.id, default: 0] += hit.points * dartIndex
-        case .lowScore:
-            scores[player.id, default: 0] += hit.mult == 0 ? 60 : hit.points
-        case .splitScore: applySequence(hit, player, targets: GameEngine.halfItTargets)
-        case .golf18: applyGolf(hit, player)
+        case .ticTacToe: applyTicTacToe(hit, player)
+        case .knockout: applyKnockout(hit, player)
+        case .gotcha: applyGotcha(hit, player)
+        case .funMission: applyFunMission(hit, player)
+        case .treasure: applyTreasure(hit, player)
+        case .survivor: applySurvivor(hit, player)
         case .football: applyFootball(hit, player)
-        case .luckyBalloon: applyBalloon(hit, player)
-        case .suddenDeath: break // compté en fin de manche
-        case .blackjack: break // compté en fin de tour
+        case .luckyBalloon: applyLuckyBalloon(hit, player)
+        case .suddenDeath: applySuddenDeath(hit, player)
+        case .blackjack: applyBlackjack(hit, player)
         case .foxHunt: applyFoxHunt(hit, player)
         case .followLeader: applyFollowLeader(hit, player)
         case .bingo: applyBingo(hit, player)
         case .horseRace: applyHorseRace(hit, player)
         case .conquest: applyConquest(hit, player)
-        case .nineLives: applyClock(hit, player)
-        case .shanghai20: applyShanghai(hit, player)
-        case .beyondTop: break // compté en fin de tour
+        case .nineLives: applyNineLives(hit, player)
+        case .beyondTop: applyBeyondTop(hit, player)
+        case .freeze01: applyFreeze(hit, player)
+        case .x01Duo: applyX01Duo(hit, player)
+        case .grandPrix: applyGrandPrix(hit, player)
+        case .englishCricket: applyEnglishCricket(hit, player)
+        case .battleship: applyBattleship(hit, player)
+        case .bowling: applyBowling(hit, player)
         }
-        if winnerId == nil && message == messageBefore {
-            message = "\(player.name) : \(hit.label)."
+
+        // Manche terminée pour les jeux à étapes (Count-Up et famille)
+        let steps = stepsCount(for: mode)
+        if steps > 0, winnerId == nil, (progress[player.id] ?? 0) >= steps,
+           !finished.contains(player.id) {
+            finished.insert(player.id)
+            if finished.count == lineup.count {
+                finishMatchByScore(lowestWins: mode == .golf || mode == .golf18 || mode == .lowScore || mode == .cutThroat)
+            } else {
+                message = "✅ \(player.name) a terminé ses \(steps) manches."
+            }
         }
+
+        if dartsThisTurn.count == 3, winnerId == nil { endTurn() }
     }
+    // MARK: X01 et variantes
 
-    func bumpStats(_ player: Player, points: Int) {
-        if let idx = players.firstIndex(where: { $0.id == player.id }) {
-            players[idx].dartsThrown += 1
-            players[idx].totalPoints += points
-        }
-    }
-
-    // MARK: X01
-
+    /// X01 classique : descente, bust, sortie en double. 180 = événement Hue.
     func applyX01(_ hit: DartHit, _ player: Player) {
-        let key = mode == .x01Duo ? teamLeader(of: player).id : player.id
-        let remaining = score(of: player) - hit.points
-        if remaining < 0 || remaining == 1 || (remaining == 0 && !hit.isDouble) {
-            scores[key] = turnStartScore
-            message = "BUST pour \(player.name) ! Score remis à \(turnStartScore)."
+        let remaining = score(of: player)
+        let newScore = remaining - hit.points
+        if newScore < 0 || newScore == 1 || (newScore == 0 && !hit.isDouble) {
             onEvent?(.bust)
-            endTurn()
+            scores[player.id] = turnStartScore
+            message = "💥 BUST pour \(player.name) ! Retour à \(turnStartScore)."
+            dartsThisTurn = [DartHit](repeating: .miss, count: 3)
             return
         }
-        scores[key] = remaining
-        if remaining == 0 {
-            finishMatch(winner: player, text: "🏆 \(player.name) gagne la partie de \(mode.title) !")
+        scores[player.id] = newScore
+        if newScore == 0 {
+            finishMatch(winner: player)
+            return
+        }
+        if dartsThisTurn.count == 3 {
+            let total = dartsThisTurn.reduce(0) { $0 + $1.points }
+            if total == 180 { onEvent?(.oneEighty) }
+            message = "\(player.name) marque \(total). Reste \(newScore)."
         }
     }
 
-    // MARK: Grand Prix (double entrée)
+    /// Freeze 01 : X01 individuel, mais la sortie est refusée si le joueur
+    /// est GELÉ (reste du partenaire >= total des adversaires).
+    func applyFreeze(_ hit: DartHit, _ player: Player) {
+        let frozen = isFrozen(player)
+        let remaining = score(of: player)
+        let newScore = remaining - hit.points
+        if newScore < 0 || newScore == 1 || (newScore == 0 && !hit.isDouble) || (newScore == 0 && frozen) {
+            onEvent?(.bust)
+            scores[player.id] = turnStartScore
+            message = newScore == 0 && frozen
+                ? "❄️ \(player.name) était GELÉ : sortie refusée, retour à \(turnStartScore)."
+                : "💥 BUST pour \(player.name) ! Retour à \(turnStartScore)."
+            dartsThisTurn = [DartHit](repeating: .miss, count: 3)
+            return
+        }
+        scores[player.id] = newScore
+        if newScore == 0 {
+            finishMatch(winner: player)
+            return
+        }
+        if dartsThisTurn.count == 3 {
+            let total = dartsThisTurn.reduce(0) { $0 + $1.points }
+            if total == 180 { onEvent?(.oneEighty) }
+            message = "\(player.name) marque \(total). Reste \(newScore)."
+        }
+    }
 
+    /// X01 Duo : score partagé par équipe (stocké chez le leader).
+    func applyX01Duo(_ hit: DartHit, _ player: Player) {
+        let leader = teamLeader(of: player)
+        let remaining = score(of: player)
+        let newScore = remaining - hit.points
+        if newScore < 0 || newScore == 1 || (newScore == 0 && !hit.isDouble) {
+            onEvent?(.bust)
+            scores[leader.id] = turnStartScore
+            message = "💥 BUST pour l'équipe de \(leader.name) ! Retour à \(turnStartScore)."
+            dartsThisTurn = [DartHit](repeating: .miss, count: 3)
+            return
+        }
+        scores[leader.id] = newScore
+        if newScore == 0 {
+            finishMatch(winner: player)
+            return
+        }
+        if dartsThisTurn.count == 3 {
+            let total = dartsThisTurn.reduce(0) { $0 + $1.points }
+            if total == 180 { onEvent?(.oneEighty) }
+            message = "Équipe \(leader.name) : \(total) points. Reste \(newScore)."
+        }
+    }
+
+    /// Grand Prix : double entrée (drapeau dans openedNumbers) + double sortie.
     func applyGrandPrix(_ hit: DartHit, _ player: Player) {
         var opened = openedNumbers[player.id] ?? []
         if !opened.contains(1) {
             guard hit.isDouble else {
-                message = "🎬 Double entrée : il faut un DOUBLE pour commencer à marquer, \(player.name) !"
+                message = "🚪 \(player.name) doit d'abord toucher un DOUBLE pour entrer !"
                 return
             }
             opened.insert(1)
             openedNumbers[player.id] = opened
-            message = "🎬 \(player.name) entre en jeu avec un double !"
+            message = "🚪 \(player.name) est entré dans la partie !"
         }
-        applyX01(hit, player)
+        let remaining = score(of: player)
+        let newScore = remaining - hit.points
+        if newScore < 0 || newScore == 1 || (newScore == 0 && !hit.isDouble) {
+            onEvent?(.bust)
+            scores[player.id] = turnStartScore
+            message = "💥 BUST pour \(player.name) ! Retour à \(turnStartScore)."
+            dartsThisTurn = [DartHit](repeating: .miss, count: 3)
+            return
+        }
+        scores[player.id] = newScore
+        if newScore == 0 {
+            finishMatch(winner: player)
+            return
+        }
+        if dartsThisTurn.count == 3 {
+            let total = dartsThisTurn.reduce(0) { $0 + $1.points }
+            if total == 180 { onEvent?(.oneEighty) }
+            message = "\(player.name) marque \(total). Reste \(newScore)."
+        }
     }
+    // MARK: Jeux à bateaux, quilles et joker
 
-    // MARK: Bataille Navale
-
+    /// Bataille Navale : tes touches marquent sur la carte (bateaux) de
+    /// l'adversaire ; 5 bateaux coulés = victoire.
     func applyBattleship(_ hit: DartHit, _ player: Player) {
-        guard let opponent = lineup.first(where: { $0.id != player.id }) else { return }
-        guard let ships = bingoCards[opponent.id], ships.contains(hit.number) else {
-            message = "💦 Dans l'eau pour \(player.name) !"
+        guard let myIdx = lineup.firstIndex(where: { $0.id == player.id }), lineup.count >= 2 else { return }
+        let opponent = lineup[(myIdx + 1) % lineup.count]
+        guard hit.number >= 1, hit.number <= 20 else { return }
+        guard (bingoCards[opponent.id] ?? []).contains(hit.number) else {
+            message = "🌊 Dans l'eau ! Le \(hit.number) n'est pas un bateau de \(opponent.name)."
             return
         }
-        var oppMarks = marks[opponent.id] ?? [:]
-        guard (oppMarks[hit.number] ?? 0) < 1 else {
-            message = "Ce bateau est déjà coulé !"
+        var om = marks[opponent.id] ?? [:]
+        if (om[hit.number] ?? 0) >= 1 {
+            message = "Déjà coulé, ce bateau de \(opponent.name)."
             return
         }
-        oppMarks[hit.number] = 1
-        marks[opponent.id] = oppMarks
-        let sunk = ships.filter { (marks[opponent.id]?[$0] ?? 0) >= 1 }.count
+        om[hit.number] = 1
+        marks[opponent.id] = om
+        let sunk = score(of: player) + 1
         scores[player.id] = sunk
-        onEvent?(.oneEighty)
-        if sunk >= ships.count {
-            finishMatch(winner: player, text: "🚢🏆 \(player.name) coule les 5 bateaux adverses et gagne la Bataille Navale !")
-        } else {
-            message = "💥 TOUCHÉ ! \(player.name) coule un bateau (\(sunk)/5) !"
-        }
+        message = "💥 TOUCHÉ-COULÉ ! \(player.name) coule un bateau de \(opponent.name) (\(sunk)/5)."
+        if sunk >= 5 { finishMatch(winner: player) }
     }
 
-    // MARK: Bowling
-
+    /// Bowling : la manche N vise le numéro N ; quilles = multiplicateur,
+    /// plafond 10 par manche ; 10 quilles = +5 points bonus.
     func applyBowling(_ hit: DartHit, _ player: Player) {
         let frame = (progress[player.id] ?? 0) + 1
-        guard hit.number == frame else { return }
-        turnPoints = min(10, turnPoints + hit.mult)
+        guard hit.number == frame, hit.mult >= 1 else { return }
+        turnPoints += hit.mult
+        message = "🎳 \(player.name) fait tomber des quilles sur le \(frame) !"
     }
 
-    // MARK: Cricket Anglais
+    // MARK: Cricket et famille
 
-    func applyEnglishCricket(_ hit: DartHit, _ player: Player) {
-        // Le camp qui lance ne marque pas de runs : seuls ses centres
-        // prennent des guichets. Les runs du camp à la batte sont
-        // comptés en fin de tour.
-        guard teamIndex(of: player) != battingSide else { return }
-        if hit.number == 25 {
-            wicketsDown += hit.mult
-            message = "🎯 Guichet pour le camp de \(player.name) ! (\(min(wicketsDown, 10))/10)"
-            if wicketsDown >= 10 { onEvent?(.oneEighty) }
-        }
-    }
-
-    // MARK: Cricket Joker
-
-    func applyWildCricket(_ hit: DartHit, _ player: Player) {
-        if hit.number == wildNumber {
-            let myMarks = marks[player.id] ?? [:]
-            if let target = GameEngine.cricketNumbers.first(where: { (myMarks[$0] ?? 0) < 3 }) {
-                let fake = DartHit(label: hit.label, points: 0, isDouble: hit.isDouble, number: target, mult: hit.mult)
-                message = "🃏 JOKER ! La marque de \(player.name) part sur le \(target == 25 ? "BULL" : "\(target)") !"
-                applyCricket(fake, player)
+    /// Cricket standard et variantes (points, sans points, caché, duo, joker).
+    func applyCricket(_ hit: DartHit, _ player: Player) {
+        if mode == .wildCricket, hit.number == wildNumber {
+            // Le joker marque sur le premier numéro pas encore fermé du joueur
+            let myKey = marksKey(for: player)
+            if let target = marksTargets.first(where: { (marks[myKey]?[$0] ?? 0) < 3 }) {
+                let fake = hit.mult >= 3 ? DartHit.triple(target == 25 ? 20 : target)
+                    : (hit.mult == 2 ? DartHit.double(target == 25 ? 20 : target)
+                       : (target == 25 ? DartHit.outerBull : DartHit.single(target)))
+                let savedNumber = fake.number
+                _ = savedNumber
+                applyCricketOn(number: target, mult: target == 25 ? (hit.mult >= 2 ? 2 : 1) : hit.mult, player: player)
+                message = "🃏 JOKER ! \(player.name) marque sur le \(target == 25 ? "BULL" : "\(target)")."
                 return
             }
         }
-        applyCricket(hit, player)
+        applyCricketOn(number: hit.number, mult: hit.mult, player: player)
     }
 
-    // MARK: Freeze 01 (équipes)
-
-    func applyFreeze(_ hit: DartHit, _ player: Player) {
-        let remaining = score(of: player) - hit.points
-        if remaining < 0 || remaining == 1 || (remaining == 0 && !hit.isDouble) {
-            scores[player.id] = turnStartScore
-            message = "BUST pour \(player.name) ! Score remis à \(turnStartScore)."
-            onEvent?(.bust)
-            endTurn()
-            return
-        }
-        if remaining == 0 {
-            if isFrozen(player) {
-                scores[player.id] = turnStartScore
-                message = "❄️ \(player.name) était GELÉ : sortie refusée, tour annulé (score remis à \(turnStartScore)) !"
-                onEvent?(.bust)
-                endTurn()
-                return
+    func applyCricketOn(number: Int, mult: Int, player: Player) {
+        guard marksTargets.contains(number) else { return }
+        let key = marksKey(for: player)
+        var myMarks = marks[key] ?? [:]
+        let before = myMarks[number] ?? 0
+        let after = min(before + mult, 3)
+        myMarks[number] = after
+        marks[key] = myMarks
+        let extra = (before + mult) - after
+        if extra > 0, mode != .noScoreCricket {
+            let pts = extra * (number == 25 ? 25 : number)
+            let allClosed = lineup.allSatisfy { (marks[marksKey(for: $0)]?[number] ?? 0) >= 3 }
+            if !allClosed {
+                scores[key, default: 0] += pts
+                message = "\(player.name) marque \(pts) points sur le \(number == 25 ? "centre" : "\(number)")."
             }
-            scores[player.id] = 0
-            let team = teamIndex(of: player) + 1
-            finishMatch(winner: player, text: "🏆 \(player.name) sort et fait gagner l'ÉQUIPE \(team) au Freeze 01 !")
-            return
         }
-        scores[player.id] = remaining
+        if checkCricketWin(player) { return }
     }
 
-    // MARK: Cricket
-
-    func applyCricket(_ hit: DartHit, _ player: Player, numbers: [Int] = GameEngine.cricketNumbers) {
-        guard numbers.contains(hit.number) else { return }
-        let n = hit.number
+    func checkCricketWin(_ player: Player) -> Bool {
         let myKey = marksKey(for: player)
-        var myMarks = marks[myKey] ?? [:]
-        let before = myMarks[n] ?? 0
-        let total = before + hit.mult
-        myMarks[n] = min(3, total)
-        marks[myKey] = myMarks
-        let excess = total - 3
-        if excess > 0 {
-            let value = excess * n
-            if mode == .cricket || mode == .hiddenCricket || mode == .cricketDuo {
-                let someoneOpen = lineup.contains { other in
-                    let otherKey = marksKey(for: other)
-                    return otherKey != myKey && (marks[otherKey]?[n] ?? 0) < 3
-                }
-                if someoneOpen { scores[myKey, default: 0] += value }
+        let allClosed = marksTargets.allSatisfy { (marks[myKey]?[$0] ?? 0) >= 3 }
+        guard allClosed else { return false }
+        if mode == .noScoreCricket || mode == .hiddenCricket {
+            if mode == .hiddenCricket {
+                let myScore = score(of: player)
+                let bestOther = lineup.filter { $0.id != player.id }.map { score(of: $0) }.max() ?? 0
+                if myScore < bestOther { return false }
             } else {
-                for other in lineup where other.id != player.id && (marks[other.id]?[n] ?? 0) < 3 {
-                    scores[other.id, default: 0] += value
-                }
+                finishMatch(winner: player)
+                return true
             }
+            finishMatch(winner: player)
+            return true
         }
-        // Victoire ? Tout fermé + score gagnant.
-        let allClosed = numbers.allSatisfy { (marks[myKey]?[$0] ?? 0) >= 3 }
-        if allClosed {
-            let myScore = score(of: player)
-            let others = lineup.filter { $0.id != player.id }.map { score(of: $0) }
-            if mode == .cricket || mode == .hiddenCricket || mode == .cricketDuo, others.allSatisfy({ myScore >= $0 }) {
-                finishMatch(winner: player, text: "🏆 \(player.name) ferme tout et gagne le Cricket !")
-            }
-            if mode == .cutThroat, others.allSatisfy({ myScore <= $0 }) {
-                finishMatch(winner: player, text: "🏆 \(player.name) ferme tout et gagne le Cut-Throat !")
-            }
+        let myScore = score(of: player)
+        let bestOther = lineup.filter { marksKey(for: $0) != myKey }.map { score(of: $0) }.max() ?? 0
+        if myScore >= bestOther {
+            finishMatch(winner: player)
+            return true
         }
+        return false
     }
-
-    // MARK: Tactics (Cricket XXL)
-
+    /// Tactics : Cricket XXL — les doubles et les triples sont des cibles.
     func applyTactics(_ hit: DartHit, _ player: Player) {
-        var keys: [Int] = []
-        if GameEngine.tacticsTargets.contains(hit.number) { keys.append(hit.number) }
-        if hit.mult == 2 { keys.append(-1) }
-        if hit.mult == 3 { keys.append(-2) }
-        guard !keys.isEmpty else { return }
-        for key in keys {
-            var myMarks = marks[player.id] ?? [:]
-            let before = myMarks[key] ?? 0
-            let total = before + hit.mult
-            myMarks[key] = min(3, total)
-            marks[player.id] = myMarks
-            let excess = total - 3
-            if excess > 0 {
-                let unit = key > 0 ? key : hit.number
-                let someoneOpen = lineup.contains { other in
-                    other.id != player.id && (marks[other.id]?[key] ?? 0) < 3
-                }
-                if someoneOpen { scores[player.id, default: 0] += excess * unit }
+        let key: Int
+        if hit.number == 25 { key = 25 }
+        else if hit.mult == 2 { key = -1 }
+        else if hit.mult == 3 { key = -2 }
+        else { key = hit.number }
+        guard GameEngine.tacticsTargets.contains(key) else { return }
+        var myMarks = marks[player.id] ?? [:]
+        let add = key == -1 || key == -2 ? 1 : hit.mult
+        let before = myMarks[key] ?? 0
+        let after = min(before + add, 3)
+        myMarks[key] = after
+        marks[player.id] = myMarks
+        let extra = (before + add) - after
+        if extra > 0 {
+            let value = key == 25 ? 25 : (key == -1 ? 20 : (key == -2 ? 20 : key))
+            let allClosed = lineup.allSatisfy { (marks[$0.id]?[key] ?? 0) >= 3 }
+            if !allClosed {
+                scores[player.id, default: 0] += extra * value
+                message = "\(player.name) marque \(extra * value) points (Tactics)."
             }
         }
         let allClosed = GameEngine.tacticsTargets.allSatisfy { (marks[player.id]?[$0] ?? 0) >= 3 }
         if allClosed {
             let myScore = score(of: player)
-            let others = lineup.filter { $0.id != player.id }.map { score(of: $0) }
-            if others.allSatisfy({ myScore >= $0 }) {
-                finishMatch(winner: player, text: "🏆 \(player.name) ferme tout et gagne le Tactics !")
-            }
+            let bestOther = lineup.filter { $0.id != player.id }.map { score(of: $0) }.max() ?? 0
+            if myScore >= bestOther { finishMatch(winner: player) }
         }
     }
 
-    // MARK: Survivor
-
-    func applySurvivor(_ hit: DartHit, _ player: Player) {
-        scores[player.id, default: 0] += hit.points
-        if hit.number == 25 {
-            let penalty = hit.mult == 2 ? 20 : 10
+    /// Cut-Throat : les points en trop partent chez les adversaires ouverts.
+    func applyCutThroat(_ hit: DartHit, _ player: Player) {
+        guard GameEngine.cricketNumbers.contains(hit.number) else { return }
+        var myMarks = marks[player.id] ?? [:]
+        let before = myMarks[hit.number] ?? 0
+        let after = min(before + hit.mult, 3)
+        myMarks[hit.number] = after
+        marks[player.id] = myMarks
+        let extra = (before + hit.mult) - after
+        if extra > 0 {
+            let pts = extra * (hit.number == 25 ? 25 : hit.number)
             for other in lineup where other.id != player.id {
-                scores[other.id, default: 0] -= penalty
+                if (marks[other.id]?[hit.number] ?? 0) < 3 {
+                    scores[other.id, default: 0] += pts
+                }
             }
-            message = "💣 \(player.name) touche le centre : −\(penalty) pour tous les adversaires !"
+            message = "\(player.name) envoie \(pts) points aux adversaires ouverts !"
+        }
+        let allClosed = GameEngine.cricketNumbers.allSatisfy { (marks[player.id]?[$0] ?? 0) >= 3 }
+        if allClosed {
+            let myScore = score(of: player)
+            let worstOther = lineup.filter { $0.id != player.id }.map { score(of: $0) }.min() ?? Int.max
+            if myScore <= worstOther { finishMatch(winner: player) }
         }
     }
 
-    // MARK: Scram
+    // MARK: Jeux de score (Count-Up et variantes)
 
-    func applyScram(_ hit: DartHit, _ player: Player) {
-        if scramPhase == 0 {
-            if hit.number > 0 { scramClosed.insert(hit.number) }
-        } else if !scramClosed.contains(hit.number) {
+    func applyCountUpFamily(_ hit: DartHit, _ player: Player) {
+        var pts = hit.points
+        if mode == .multipleCountUp {
+            pts = hit.points * (dartsThisTurn.count)   // 1re ×1, 2e ×2, 3e ×3
+        }
+        if mode == .lowScore, hit.mult == 0 { pts = 60 }
+        scores[player.id, default: 0] += pts
+        turnPoints += pts
+    }
+
+    func applyCricketCountUp(_ hit: DartHit, _ player: Player) {
+        let step = progress[player.id] ?? 0
+        guard step < GameEngine.cricketCountUpTargets.count else { return }
+        let target = GameEngine.cricketCountUpTargets[step]
+        if hit.number == target {
+            turnPoints += hit.points
             scores[player.id, default: 0] += hit.points
         }
     }
 
-    // MARK: Shoot Out
+    func applyEaglesEye(_ hit: DartHit, _ player: Player) {
+        if hit.number == 25 {
+            turnPoints += hit.points
+            scores[player.id, default: 0] += hit.points
+        }
+    }
 
     func applyShootOut(_ hit: DartHit, _ player: Player) {
-        guard hit.number > 0 else { return }
+        guard hit.number >= 1, hit.number <= 20 else { return }
         var opened = openedNumbers[player.id] ?? []
         guard !opened.contains(hit.number) else { return }
         opened.insert(hit.number)
         openedNumbers[player.id] = opened
-        scores[player.id, default: 0] += hit.number * opened.count
+        let pts = hit.number * opened.count
+        scores[player.id, default: 0] += pts
+        turnPoints += pts
+        message = "\(player.name) ouvre le \(hit.number) : +\(pts) points !"
     }
 
-    // MARK: Séquences à cibles (Half-It, Bermuda)
-
-    func dartScores(_ hit: DartHit, target code: Int) -> Int {
-        switch code {
-        case -1: return hit.mult == 2 ? hit.points : 0
-        case -2: return hit.mult == 3 ? hit.points : 0
-        case -3: return (hit.number == 25 && hit.mult == 1) ? 25 : 0
-        case -4: return (hit.number == 25 && hit.mult == 2) ? 50 : 0
-        case 25: return hit.number == 25 ? hit.points : 0
-        default: return hit.number == code ? hit.points : 0
+    /// Half-It / Bermuda / Split Score : cible imposée, rater divise.
+    func applyHalving(_ hit: DartHit, _ player: Player) {
+        let targets = mode == .bermuda ? GameEngine.bermudaTargets : GameEngine.halfItTargets
+        let step = progress[player.id] ?? 0
+        guard step < targets.count else { return }
+        let target = targets[step]
+        let touched: Bool
+        switch target {
+        case -1: touched = hit.mult == 2
+        case -2: touched = hit.mult == 3
+        case -3: touched = hit.number == 25 && hit.mult == 1
+        case -4: touched = hit.number == 25 && hit.mult == 2
+        case 25: touched = hit.number == 25
+        default: touched = hit.number == target
         }
+        if touched { turnPoints += hit.points }
     }
-
-    func applySequence(_ hit: DartHit, _ player: Player, targets: [Int]) {
-        let p = progress[player.id] ?? 0
-        guard p < targets.count else { return }
-        let gained = dartScores(hit, target: targets[p])
-        if gained > 0 {
-            scores[player.id, default: 0] += gained
-            turnPoints += gained
-        }
-    }
-
-    // MARK: Horloge
+    // MARK: Classiques des pubs
 
     func applyClock(_ hit: DartHit, _ player: Player) {
-        let p = progress[player.id] ?? 0
-        guard p < GameEngine.clockTargets.count else { return }
-        if hit.number == GameEngine.clockTargets[p] {
-            progress[player.id] = p + 1
-            scores[player.id] = p + 1
-            turnHits += 1
-            if p + 1 == GameEngine.clockTargets.count {
-                finishMatch(winner: player, text: "🏆 \(player.name) boucle l'horloge en premier !")
-            }
+        var p = progress[player.id] ?? 0
+        while p < GameEngine.clockTargets.count, hit.number == GameEngine.clockTargets[p] {
+            p += 1
         }
+        progress[player.id] = p
+        if p >= GameEngine.clockTargets.count { finishMatch(winner: player) }
     }
-
-    // MARK: Shanghai
 
     func applyShanghai(_ hit: DartHit, _ player: Player) {
-        let round = (progress[player.id] ?? 0) + 1
-        if hit.number == round {
-            scores[player.id, default: 0] += hit.points
-            turnBeds.insert(hit.mult)
-            if turnBeds == [1, 2, 3] {
-                finishMatch(winner: player, text: "🎉 SHANGHAI pour \(player.name) ! Victoire immédiate !")
-                onEvent?(.oneEighty)
-            }
+        let target = (progress[player.id] ?? 0) + 1
+        guard hit.number == target else { return }
+        scores[player.id, default: 0] += hit.points
+        turnPoints += hit.points
+        turnBeds.insert(hit.mult)
+        if turnBeds == [1, 2, 3] {
+            message = "🎉 SHANGHAI pour \(player.name) ! Victoire immédiate !"
+            finishMatch(winner: player)
         }
     }
 
-    // MARK: Golf
+    /// Killer (et Killer Aveugle si blind = true).
+    func applyKiller(_ hit: DartHit, _ player: Player, blind: Bool) {
+        guard hit.mult == 2, hit.number >= 1, hit.number <= 20 else { return }
+        if isKiller[player.id] != true {
+            if hit.number == (assignedNumber[player.id] ?? -1) {
+                isKiller[player.id] = true
+                message = blind
+                    ? "😈 \(player.name) découvre son numéro (le \(hit.number)) et devient KILLER !"
+                    : "😈 \(player.name) devient KILLER !"
+            }
+            return
+        }
+        for other in lineup where other.id != player.id && !eliminated.contains(other.id) {
+            if (assignedNumber[other.id] ?? -2) == hit.number {
+                lives[other.id] = max((lives[other.id] ?? 3) - 1, 0)
+                message = "💔 \(other.name) perd une vie (reste \(lives[other.id] ?? 0))."
+                if (lives[other.id] ?? 0) <= 0 {
+                    eliminated.insert(other.id)
+                    checkLastAlive()
+                }
+            }
+        }
+    }
 
     func applyGolf(_ hit: DartHit, _ player: Player) {
         let hole = (progress[player.id] ?? 0) + 1
         guard hit.number == hole else { return }
-        let strokes: Int
-        switch hit.mult {
-        case 3: strokes = 1
-        case 2: strokes = 2
-        default: strokes = 3
-        }
+        let strokes = hit.mult == 3 ? 1 : (hit.mult == 2 ? 2 : 3)
         turnBest = min(turnBest, strokes)
     }
 
-    // MARK: Killer
-
-    func applyKiller(_ hit: DartHit, _ player: Player) {
-        guard hit.mult == 2 else { return }  // seuls les doubles comptent
-        let myNumber = assignedNumber[player.id] ?? -1
-        if hit.number == myNumber {
-            if isKiller[player.id] == true {
-                loseLife(player, by: player)
-            } else {
-                isKiller[player.id] = true
-                message = "😈 \(player.name) devient KILLER !"
-                onEvent?(.oneEighty)
-            }
-            return
-        }
-        guard isKiller[player.id] == true else { return }
-        if let victim = lineup.first(where: { assignedNumber[$0.id] == hit.number && !eliminated.contains($0.id) }) {
-            loseLife(victim, by: player)
-        }
+    func applyBaseball(_ hit: DartHit, _ player: Player) {
+        let inning = (progress[player.id] ?? 0) + 1
+        guard hit.number == inning else { return }
+        scores[player.id, default: 0] += hit.mult
+        turnPoints += hit.mult
     }
 
-    func loseLife(_ victim: Player, by attacker: Player) {
-        lives[victim.id] = (lives[victim.id] ?? 0) - 1
-        if (lives[victim.id] ?? 0) <= 0 {
-            eliminated.insert(victim.id)
-            message = "💀 \(victim.name) est éliminé par \(attacker.name) !"
-            checkLastStanding()
+    func applyAllFives(_ hit: DartHit, _ player: Player) {
+        turnPoints += hit.points
+    }
+
+    /// Scram : phase 0 le joueur bloque, phase 1 il marque.
+    func applyScram(_ hit: DartHit, _ player: Player) {
+        if scramPhase == 0 {
+            if hit.number >= 1 { scramClosed.insert(hit.number) }
         } else {
-            message = "💥 \(victim.name) perd une vie (plus que \(lives[victim.id] ?? 0)) !"
+            if !scramClosed.contains(hit.number) {
+                scores[player.id, default: 0] += hit.points
+                turnPoints += hit.points
+            }
         }
     }
-
-    func checkLastStanding() {
-        let alive = lineup.filter { !eliminated.contains($0.id) }
-        if alive.count == 1, let winner = alive.first {
-            finishMatch(winner: winner, text: "🏆 \(winner.name) est le dernier vivant !")
-        }
-    }
-
-    // MARK: Morpion
+    // MARK: Fun
 
     func applyTicTacToe(_ hit: DartHit, _ player: Player) {
-        guard let idx = ticTargets.firstIndex(of: hit.number),
-              idx < ticOwners.count, ticOwners[idx] == nil else { return }
+        guard let idx = ticTargets.firstIndex(of: hit.number) else { return }
+        guard ticOwners[idx] == nil else { return }
         ticOwners[idx] = player.id
-        scores[player.id] = ticOwners.filter { $0 == player.id }.count
-        let lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+        let lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
         for line in lines where line.allSatisfy({ ticOwners[$0] == player.id }) {
-            finishMatch(winner: player, text: "🏆 \(player.name) aligne 3 cases et gagne le Morpion !")
+            finishMatch(winner: player)
             return
         }
         if ticOwners.allSatisfy({ $0 != nil }) {
-            let counts = lineup.map { p in (player: p, n: ticOwners.filter { owner in owner == p.id }.count) }
-            if let best = counts.max(by: { $0.n < $1.n }), counts.filter({ $0.n == best.n }).count == 1 {
-                finishMatch(winner: best.player, text: "🏆 Grille pleine : \(best.player.name) a le plus de cases !")
-            } else {
-                message = "Grille pleine, égalité ! Relance une partie."
-                winnerId = lineup.first?.id  // clôt la partie sans vainqueur net
-            }
+            finishMatchByScore(lowestWins: false)
         }
     }
 
-    // MARK: Gotcha
+    func applyKnockout(_ hit: DartHit, _ player: Player) {
+        turnPoints += hit.points
+    }
 
     func applyGotcha(_ hit: DartHit, _ player: Player) {
-        let goal = 301
-        let newTotal = score(of: player) + hit.points
-        if newTotal > goal {
-            scores[player.id] = turnStartScore
-            message = "BUST pour \(player.name) ! Retour à \(turnStartScore)."
-            onEvent?(.bust)
-            endTurn()
-            return
-        }
-        scores[player.id] = newTotal
-        if newTotal == goal {
-            finishMatch(winner: player, text: "🏆 \(player.name) atteint 301 pile et gagne le Gotcha !")
-            return
-        }
-        if newTotal > 0 {
-            for other in lineup where other.id != player.id && score(of: other) == newTotal {
-                scores[other.id] = 0
-                message = "🎯 GOTCHA ! \(player.name) tombe sur le total de \(other.name) : il repart à 0 !"
-            }
+        turnPoints += hit.points
+        let total = score(of: player) + turnPoints
+        if total > 301 {
+            message = "💥 \(player.name) dépasse 301 : tour annulé !"
+            dartsThisTurn = [DartHit](repeating: .miss, count: 3)
         }
     }
 
-    // MARK: Chasse au trésor
+    func applyFunMission(_ hit: DartHit, _ player: Player) {
+        guard let mission = currentMission, !missionDone else { return }
+        let ok: Bool
+        switch mission.kind {
+        case "hitDouble": ok = hit.mult == 2
+        case "hitTriple": ok = hit.mult == 3
+        case "hitBull": ok = hit.number == 25
+        case "hitNumber": ok = hit.number == mission.param
+        case "hitEven": ok = hit.number != 25 && hit.number % 2 == 0 && hit.mult > 0
+        case "hitOdd": ok = hit.number % 2 == 1 && hit.mult > 0
+        case "sameNumber":
+            ok = dartsThisTurn.count >= 2 && dartsThisTurn.allSatisfy { $0.number == hit.number && $0.number != 0 }
+        default: ok = false
+        }
+        if ok {
+            missionDone = true
+            scores[player.id, default: 0] += 1
+            message = "✅ Mission réussie pour \(player.name) !"
+        }
+    }
 
     func applyTreasure(_ hit: DartHit, _ player: Player) {
+        guard hit.number >= 1, hit.number <= 20 else { return }
         if hit.number == treasureHidden {
             scores[player.id, default: 0] += 1
-            onEvent?(.oneEighty)
-            if score(of: player) >= 3 {
-                finishMatch(winner: player, text: "🏆 \(player.name) trouve 3 trésors et gagne la chasse !")
-                return
+            message = "🏆 \(player.name) trouve le trésor (le \(treasureHidden)) !"
+            if (scores[player.id] ?? 0) >= 3 {
+                finishMatch(winner: player)
+            } else {
+                treasureHidden = Int.random(in: 1...20)
+                treasureRound += 1
+                dartsThisTurn = [DartHit](repeating: .miss, count: 3)
             }
-            treasureRound += 1
-            if treasureRound > 10 {
-                let best = lineup.max(by: { score(of: $0) < score(of: $1) })
-                if let best { finishMatch(winner: best, text: "🏆 Fin de la chasse : \(best.name) a le plus de trésors !") }
-                return
-            }
-            treasureHidden = Int.random(in: 1...20)
-            message = "💰 \(player.name) trouve le trésor ! Nouveau trésor caché (manche \(treasureRound))…"
             return
         }
-        // Indice de chaleur sur l'ordre circulaire de la cible.
-        let order = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
-        if hit.number >= 1, hit.number <= 20,
-           let hi = order.firstIndex(of: hit.number), let ti = order.firstIndex(of: treasureHidden) {
-            let d = min(abs(hi - ti), 20 - abs(hi - ti))
-            let hint = d <= 1 ? "🔥 BRÛLANT" : (d <= 3 ? "🌡️ Tiède" : "❄️ Glacial")
-            message = "\(player.name) : \(hit.label)… \(hint) !"
-        } else {
-            message = "\(player.name) : \(hit.label)… ❓ Aucun indice."
+        let idx = GameEngine.boardOrder.firstIndex(of: hit.number) ?? 0
+        let tidx = GameEngine.boardOrder.firstIndex(of: treasureHidden) ?? 0
+        let dist = min(abs(idx - tidx), 20 - abs(idx - tidx))
+        let hint = dist <= 1 ? "🔥 BRÛLANT" : (dist <= 3 ? "🌡️ Chaud" : (dist <= 6 ? "😐 Tiède" : "❄️ Froid"))
+        message = "Le \(hit.number)… \(hint) (trésor n° \(treasureRound))"
+    }
+    /// Survivor : Count-Up + les centres enlèvent des points aux adversaires.
+    func applySurvivor(_ hit: DartHit, _ player: Player) {
+        scores[player.id, default: 0] += hit.points
+        turnPoints += hit.points
+        if hit.number == 25 {
+            let penalty = hit.mult == 2 ? 20 : 10
+            for other in lineup where other.id != player.id {
+                scores[other.id] = max((scores[other.id] ?? 0) - penalty, 0)
+            }
+            message = "💣 \(player.name) enlève \(penalty) points à tous les adversaires !"
         }
     }
 
-    // MARK: Cricket Sans Points
-
-    func applyNoScoreCricket(_ hit: DartHit, _ player: Player) {
-        guard GameEngine.cricketNumbers.contains(hit.number) else { return }
-        let n = hit.number
-        var myMarks = marks[player.id] ?? [:]
-        myMarks[n] = min(3, (myMarks[n] ?? 0) + hit.mult)
-        marks[player.id] = myMarks
-        if GameEngine.cricketNumbers.allSatisfy({ (marks[player.id]?[$0] ?? 0) >= 3 }) {
-            finishMatch(winner: player, text: "🏆 \(player.name) ferme les 7 cibles en premier et gagne le Cricket Sans Points !")
-        }
-    }
-
-    // MARK: Football
-
+    /// Football : le centre donne le ballon, les doubles marquent des buts.
     func applyFootball(_ hit: DartHit, _ player: Player) {
         if hit.number == 25 {
             if ballHolder != player.id {
@@ -694,176 +694,156 @@ extension GameEngine {
             }
             return
         }
-        guard ballHolder == player.id, hit.mult == 2 else { return }
-        scores[player.id, default: 0] += 1
-        message = "⚽ BUT pour \(player.name) ! (\(score(of: player))/5)"
-        onEvent?(.oneEighty)
-        if score(of: player) >= 5 {
-            finishMatch(winner: player, text: "🏆 \(player.name) marque 5 buts et gagne le Football !")
+        if ballHolder == player.id, hit.mult == 2 {
+            scores[player.id, default: 0] += 1
+            message = "⚽ BUT pour \(player.name) ! (\(scores[player.id] ?? 0)/5)"
+            if (scores[player.id] ?? 0) >= 5 { finishMatch(winner: player) }
         }
     }
 
-    // MARK: Lucky Balloon
-
-    func applyBalloon(_ hit: DartHit, _ player: Player) {
-        guard !balloonPopped else { return }
+    /// Lucky Balloon : tous les points gonflent le même ballon.
+    func applyLuckyBalloon(_ hit: DartHit, _ player: Player) {
         balloonTotal += hit.points
+        turnPoints += hit.points
         if balloonTotal >= balloonLimit {
             balloonPopped = true
-            message = "🎈💥 BOUM ! \(player.name) fait éclater le ballon à \(balloonTotal) points !"
-            onEvent?(.bust)
-        } else {
-            message = "🎈 Le ballon gonfle… \(balloonTotal) points."
+            message = "🎈💥 \(player.name) fait ÉCLATER le ballon (\(balloonTotal) points) !"
         }
     }
 
-    // MARK: Chasse au Renard
+    func applySuddenDeath(_ hit: DartHit, _ player: Player) {
+        turnPoints += hit.points
+        roundTotals[player.id] = turnPoints
+    }
 
+    func applyBlackjack(_ hit: DartHit, _ player: Player) {
+        turnPoints += hit.points
+    }
+
+    /// Chasse au Renard : toucher ton numéro te fait avancer d'une case.
     func applyFoxHunt(_ hit: DartHit, _ player: Player) {
-        let isFox = player.id == foxId
-        let start = isFox ? 0 : 17
         let steps = progress[player.id] ?? 0
+        let start = player.id == foxId ? 0 : 17
         let target = GameEngine.boardOrder[(start + steps) % 20]
         guard hit.number == target else { return }
-        let newSteps = steps + 1
-        progress[player.id] = newSteps
-        scores[player.id] = newSteps
-        if isFox {
-            if newSteps >= 21 {
-                finishMatch(winner: player, text: "🦊 \(player.name) boucle le tour complet et s'échappe : le renard gagne !")
-            } else {
-                message = "🦊 Le renard avance sur le \(GameEngine.boardOrder[newSteps % 20])…"
+        progress[player.id] = steps + 1
+        if player.id == foxId {
+            if steps + 1 >= 21 {
+                finishMatch(winner: player)
+                return
             }
-        } else {
-            let foxSteps = foxId.map { progress[$0] ?? 0 } ?? 0
-            if newSteps - 3 >= foxSteps, let fox = lineup.first(where: { $0.id == foxId }) {
-                finishMatch(winner: player, text: "🐶 \(player.name) rattrape le renard \(fox.name) : attrapé !")
-            } else {
-                message = "🐶 \(player.name) avance sur le \(GameEngine.boardOrder[(start + newSteps) % 20])…"
+        } else if let fox = foxId {
+            let foxSteps = progress[fox] ?? 0
+            if steps + 1 - 3 >= foxSteps {
+                finishMatch(winner: player)
+                return
             }
         }
+        message = "\(player.name) avance sur le \(GameEngine.boardOrder[(start + steps + 1) % 20])."
     }
 
-    // MARK: Suis le Chef
-
+    /// Suis le Chef : le chef fixe la cible avec 1 fléchette ; les autres
+    /// doivent la copier exactement dans leurs 3 fléchettes.
     func applyFollowLeader(_ hit: DartHit, _ player: Player) {
-        if leaderTargetNumber == 0 {
-            if player.id == leaderId, hit.number > 0 {
+        if player.id == leaderId {
+            if leaderTargetNumber == 0, hit.mult > 0 {
                 leaderTargetNumber = hit.number
                 leaderTargetMult = hit.mult
-                message = "🎯 Le chef fixe la cible : \(hit.label) — aux autres de copier !"
+                message = "🎯 Le chef fixe la cible : \(hit.label). Aux autres de copier !"
+                dartsThisTurn = [DartHit](repeating: .miss, count: 3)
             }
             return
         }
-        guard player.id != leaderId else { return }
-        if hit.number == leaderTargetNumber, hit.mult == leaderTargetMult {
-            missionDone = true
+        if leaderTargetNumber != 0, hit.number == leaderTargetNumber, hit.mult == leaderTargetMult {
             leaderId = player.id
             leaderTargetNumber = 0
             leaderTargetMult = 0
-            message = "✅ \(player.name) copie la cible et devient le CHEF ! Fixe une nouvelle cible avec ta prochaine fléchette."
-            onEvent?(.oneEighty)
+            message = "🎯 \(player.name) copie la cible et devient le nouveau CHEF !"
+            dartsThisTurn = [DartHit](repeating: .miss, count: 3)
         }
     }
-
-    // MARK: Bingo
-
     func applyBingo(_ hit: DartHit, _ player: Player) {
-        guard let card = bingoCards[player.id], card.contains(hit.number) else { return }
-        var myMarks = marks[player.id] ?? [:]
-        guard (myMarks[hit.number] ?? 0) < 1 else { return }
-        myMarks[hit.number] = 1
-        marks[player.id] = myMarks
-        let found = card.filter { (marks[player.id]?[$0] ?? 0) >= 1 }.count
-        scores[player.id] = found
-        if found >= card.count {
-            finishMatch(winner: player, text: "🏆 BINGO ! \(player.name) complète sa carte en premier !")
-            onEvent?(.oneEighty)
-        } else {
-            message = "🟩 \(player.name) coche le \(hit.number) (\(found)/\(card.count)) !"
-        }
+        guard hit.number >= 1, hit.number <= 20 else { return }
+        guard (bingoCards[player.id] ?? []).contains(hit.number) else { return }
+        var m = marks[player.id] ?? [:]
+        m[hit.number] = 1
+        marks[player.id] = m
+        let found = (bingoCards[player.id] ?? []).filter { (marks[player.id]?[$0] ?? 0) >= 1 }.count
+        message = "🟩 \(player.name) coche le \(hit.number) (\(found)/6)."
+        if found >= 6 { finishMatch(winner: player) }
     }
-
-    // MARK: Course de Chevaux
 
     func applyHorseRace(_ hit: DartHit, _ player: Player) {
-        guard hit.number == (assignedNumber[player.id] ?? -1) else { return }
-        let total = score(of: player) + hit.mult
-        scores[player.id] = total
-        if total >= 15 {
-            finishMatch(winner: player, text: "🐴🏆 Le cheval de \(player.name) franchit la ligne : \(total) cases !")
-            onEvent?(.oneEighty)
-        } else {
-            message = "🐴 \(player.name) avance à \(total)/15 cases."
-        }
+        guard hit.number == (assignedNumber[player.id] ?? -1), hit.mult >= 1 else { return }
+        scores[player.id, default: 0] += hit.mult
+        message = "🐴 Le cheval de \(player.name) avance à \(scores[player.id] ?? 0)/15 !"
+        if (scores[player.id] ?? 0) >= 15 { finishMatch(winner: player) }
     }
 
-    // MARK: Conquête
-
+    /// Conquête : 3 marques prennent un numéro, verrouillé ensuite.
     func applyConquest(_ hit: DartHit, _ player: Player) {
-        guard hit.number >= 1, hit.number <= 20 else { return }
+        guard hit.number >= 1, hit.number <= 20, hit.mult >= 1 else { return }
         let idx = hit.number - 1
-        guard idx < conquestOwners.count, conquestOwners[idx] == nil else { return }
-        var myMarks = marks[player.id] ?? [:]
-        let total = min(3, (myMarks[hit.number] ?? 0) + hit.mult)
-        myMarks[hit.number] = total
-        marks[player.id] = myMarks
-        guard total >= 3 else { return }
-        conquestOwners[idx] = player.id
-        let owned = conquestOwners.filter { $0 == player.id }.count
-        scores[player.id] = owned
-        onEvent?(.oneEighty)
-        if owned >= 10 {
-            finishMatch(winner: player, text: "🏆 \(player.name) conquiert 10 territoires et gagne la Conquête !")
-            return
+        guard conquestOwners[idx] == nil else { return }
+        var m = marks[player.id] ?? [:]
+        m[hit.number] = min((m[hit.number] ?? 0) + hit.mult, 3)
+        marks[player.id] = m
+        if (m[hit.number] ?? 0) >= 3 {
+            conquestOwners[idx] = player.id
+            scores[player.id, default: 0] += 1
+            message = "🏳️ \(player.name) conquiert le \(hit.number) ! (\(scores[player.id] ?? 0)/10)"
+            if (scores[player.id] ?? 0) >= 10 { finishMatch(winner: player) }
         }
-        if conquestOwners.allSatisfy({ $0 != nil }) {
-            let counts = lineup.map { pl in (player: pl, n: conquestOwners.filter { $0 == pl.id }.count) }
-            if let best = counts.max(by: { $0.n < $1.n }), counts.filter({ $0.n == best.n }).count == 1 {
-                finishMatch(winner: best.player, text: "🏆 Tous les territoires sont pris : \(best.player.name) en a le plus (\(best.n)) !")
-            } else {
-                message = "Tous les territoires sont pris, égalité en tête ! Relance une partie."
-                winnerId = lineup.first?.id
-            }
-            return
-        }
-        message = "🏳️ \(player.name) conquiert le \(hit.number) (\(owned) territoire(s)) !"
     }
 
-    // MARK: Fun Mission
+    /// Horloge à Vies : comme l'Horloge, mais un tour sans toucher coûte
+    /// une vie (géré en fin de tour).
+    func applyNineLives(_ hit: DartHit, _ player: Player) {
+        var p = progress[player.id] ?? 0
+        let before = p
+        while p < GameEngine.clockTargets.count, hit.number == GameEngine.clockTargets[p] {
+            p += 1
+        }
+        if p > before { turnPoints = 1 }
+        progress[player.id] = p
+        if p >= GameEngine.clockTargets.count { finishMatch(winner: player) }
+    }
 
-    func drawMission() {
-        let pool: [Mission] = [
+    func applyBeyondTop(_ hit: DartHit, _ player: Player) {
+        turnPoints += hit.points
+    }
+
+    // MARK: Cricket Anglais
+
+    /// Cricket Anglais : le camp à la batte marque les runs au-dessus de 40
+    /// par tour (fin de tour) ; le camp au lancer prend des guichets sur les
+    /// centres (25 = 1, BULL = 2). Échange à 10 guichets, 2 manches.
+    func applyEnglishCricket(_ hit: DartHit, _ player: Player) {
+        turnPoints += hit.points
+        if teamIndex(of: player) != battingSide, hit.number == 25 {
+            wicketsDown += hit.mult == 2 ? 2 : 1
+            message = "🎯 Guichet pour le camp au lancer ! (\(min(wicketsDown, 10))/10)"
+        }
+    }
+
+    // MARK: Missions (Fun Mission)
+
+    func makeMission() -> Mission {
+        let all: [Mission] = [
             Mission(kind: "hitDouble", param: 0, label: "Touche un DOUBLE"),
             Mission(kind: "hitTriple", param: 0, label: "Touche un TRIPLE"),
-            Mission(kind: "hitBull", param: 0, label: "Touche le centre (25 ou BULL)"),
+            Mission(kind: "hitBull", param: 0, label: "Touche le CENTRE (25 ou BULL)"),
+            Mission(kind: "hitNumber", param: Int.random(in: 1...20), label: "Touche le \(Int.random(in: 1...20))"),
             Mission(kind: "hitEven", param: 0, label: "Touche un numéro PAIR"),
             Mission(kind: "hitOdd", param: 0, label: "Touche un numéro IMPAIR"),
-            Mission(kind: "scoreTurn", param: 40, label: "Marque au moins 40 points dans ton tour"),
-            Mission(kind: "scoreTurn", param: 60, label: "Marque au moins 60 points dans ton tour"),
-            Mission(kind: "scoreTurn", param: 80, label: "Marque au moins 80 points dans ton tour"),
-            Mission(kind: "sameNumber", param: 0, label: "Touche deux fois le même numéro dans ton tour"),
+            Mission(kind: "scoreTurn", param: 60, label: "Marque au moins 60 points ce tour"),
+            Mission(kind: "sameNumber", param: 0, label: "Touche 3 fois le même numéro")
         ]
-        var mission = pool.randomElement() ?? pool[0]
-        if Int.random(in: 0...3) == 0 {
+        var m = all.randomElement()!
+        if m.kind == "hitNumber" {
             let n = Int.random(in: 1...20)
-            mission = Mission(kind: "hitNumber", param: n, label: "Touche le \(n)")
+            m = Mission(kind: "hitNumber", param: n, label: "Touche le \(n)")
         }
-        currentMission = mission
-        missionDone = false
-    }
-
-    func checkMissionDart(_ hit: DartHit, _ player: Player) {
-        guard let mission = currentMission, !missionDone else { return }
-        switch mission.kind {
-        case "hitDouble": if hit.mult == 2 { missionDone = true }
-        case "hitTriple": if hit.mult == 3 { missionDone = true }
-        case "hitBull": if hit.number == 25 { missionDone = true }
-        case "hitNumber": if hit.number == mission.param { missionDone = true }
-        case "hitEven": if hit.number >= 1, hit.number <= 20, hit.number % 2 == 0 { missionDone = true }
-        case "hitOdd": if hit.number >= 1, hit.number <= 20, hit.number % 2 == 1 { missionDone = true }
-        default: break
-        }
-        if missionDone { message = "⭐ Mission réussie pour \(player.name) !" }
+        return m
     }
 }
