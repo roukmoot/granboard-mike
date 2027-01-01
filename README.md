@@ -1,13 +1,16 @@
-# Granboard Mike — prototype V6 🎯
+# Granboard Mike — prototype V7 🎯
 
 Logiciel 100 % local pour la **Granboard 3S** de Mike : l'iPhone lit chaque
 fléchette en Bluetooth, tient les comptes joueurs et les moyennes, pilote les
 **Philips Hue** du réseau local, et l'écran se recopie sur la TV via
 l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
 
-## Ce que contient cette V6
+## Ce que contient cette V7
 
-- **50 jeux**, le meilleur de chaque marque, choisis après étude des
+- **50 jeux**, le meilleur de chaque marque, **tous jouables
+  jusqu'à 10 joueurs** (les jeux en camps — Freeze 01, X01 Duo,
+  Cricket Duo, Cricket Anglais — opposent les positions impaires
+  aux paires, à 4, 6, 8 ou 10 joueurs), choisis après étude des
   catalogues officiels (Gran, Dartslive, cibles électroniques, applis
   des champions). **Aucun jeu d'entraînement** : que des jeux à jouer
   entre amis ou en solo. De 1 à 10 joueurs selon le jeu (sélection
@@ -16,6 +19,9 @@ l'Apple TV (recopie d'écran). Aucun jeu sur internet, aucun compte en ligne.
   des deux côtés, équilibrés : 2 joueurs = 1 de chaque côté,
   10 joueurs = 5 de chaque côté, et le joueur en cours s'affiche en
   grand au centre.
+- **Comptes joueurs avec records** : chaque compte garde ses
+  meilleurs scores par jeu (le plus haut, ou le plus bas pour le
+  Golf et le Low Score), affichés dans l'onglet Joueurs.
   - **Compétition** : X01 (301 / 501 / 701 / 901, sortie en double,
     sorties conseillées), Cricket, Cricket Cut-Throat,
     Tactics (Mickey Mouse, le Cricket XXL), Cricket Sans Points,
@@ -82,7 +88,6 @@ Première mise en place, depuis le PC Windows :
 5. Sur github.com, onglet **Actions** : la compilation démarre toute
    seule. Au bout de quelques minutes, télécharger l'artefact
    **GranboardMike-ipa** et le dézipper pour obtenir `GranboardMike.ipa`.
-
 Si la compilation échoue (croix rouge), ouvrir le passage en échec et
 envoyer une capture du journal d'erreur : la correction se fait dans le
 code, puis un nouveau Push relance tout.
