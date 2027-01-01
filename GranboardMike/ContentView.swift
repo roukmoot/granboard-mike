@@ -43,16 +43,50 @@ struct GameView: View {
     @ObservedObject var ble: GranboardBLE
     @State private var multiplier: Int = 1
 
+    private let categories = ["Compétition", "Entraînement", "Classiques", "Fun"]
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Picker("Mode", selection: $engine.startScoreSetting) {
-                    Text("301").tag(301)
-                    Text("501").tag(501)
+                // Choix du jeu
+                Menu {
+                    ForEach(categories, id: \.self) { category in
+                        Section(category) {
+                            ForEach(GameMode.allCases.filter { $0.category == category }) { gameMode in
+                                Button(gameMode.title) { engine.mode = gameMode }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack {
+                        Text("🎯 \(engine.mode.title)")
+                            .font(.headline.bold())
+                        Image(systemName: "chevron.up.chevron.down")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.1))
+                    .cornerRadius(12)
                 }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 260)
                 .disabled(engine.legInProgress)
+
+                if engine.mode == .x01 {
+                    Picker("Distance", selection: $engine.startScoreSetting) {
+                        Text("301").tag(301)
+                        Text("501").tag(501)
+                        Text("701").tag(701)
+                        Text("901").tag(901)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 320)
+                    .disabled(engine.legInProgress)
+                }
+
+                Text(engine.mode.rules)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 520)
 
                 HStack(alignment: .top, spacing: 10) {
                     // Colonne gauche
@@ -70,15 +104,17 @@ struct GameView: View {
                                 .font(.title.bold())
                                 .foregroundColor(current.color)
                                 .lineLimit(1)
-                            Text("\(engine.score(of: current))")
-                                .font(.system(size: 92, weight: .heavy, design: .rounded).monospacedDigit())
-                            Text(String(format: "Moy. %.1f · Manches %d", current.average3, current.legsWon))
+                            Text(engine.displayScore(for: current))
+                                .font(.system(size: 76, weight: .heavy, design: .rounded).monospacedDigit())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                            Text(engine.sideCaption(for: current))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         } else {
                             Text("Prêt ?")
                                 .font(.system(size: 60, weight: .heavy, design: .rounded))
-                            Text("Choisis le mode et les joueurs dans l'onglet Joueurs.")
+                            Text("Choisis le jeu ci-dessus et les joueurs dans l'onglet Joueurs.")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .multilineTextAlignment(.center)
@@ -95,11 +131,19 @@ struct GameView: View {
                         }
 
                         if let current = engine.currentPlayer, engine.legInProgress,
-                           let hint = engine.checkoutHint(for: engine.score(of: current)) {
-                            Text("Sortie : \(hint)")
+                           let info = engine.centerInfo(for: current) {
+                            Text(info)
                                 .font(.headline)
                                 .foregroundColor(.yellow)
                                 .multilineTextAlignment(.center)
+                        }
+
+                        if engine.mode.isCricket, let current = engine.currentPlayer, engine.legInProgress {
+                            cricketMarks(for: current)
+                        }
+
+                        if engine.mode == .ticTacToe, !engine.ticOwners.isEmpty {
+                            ticGrid
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -119,7 +163,7 @@ struct GameView: View {
                     .frame(maxWidth: .infinity)
 
                 HStack(spacing: 12) {
-                    Button("▶️ Nouvelle manche") { engine.startLeg() }
+                    Button("▶️ Nouvelle partie") { engine.startMatch() }
                         .buttonStyle(.borderedProminent)
                     Button("↩️ Annuler") { engine.undo() }
                         .buttonStyle(.bordered)
@@ -168,6 +212,54 @@ struct GameView: View {
         .background(Color(hex: "#07090D").ignoresSafeArea())
     }
 
+    private func markSymbol(_ marks: Int) -> String {
+        switch marks {
+        case 1: return "╱"
+        case 2: return "✕"
+        case 3: return "⊗"
+        default: return "·"
+        }
+    }
+
+    private func cricketMarks(for player: Player) -> some View {
+        HStack(spacing: 6) {
+            ForEach(GameEngine.cricketNumbers, id: \.self) { n in
+                VStack(spacing: 2) {
+                    Text(n == 25 ? "BULL" : "\(n)")
+                        .font(.caption2.bold())
+                    Text(markSymbol(engine.marks[player.id]?[n] ?? 0))
+                        .font(.title3.bold())
+                        .foregroundColor((engine.marks[player.id]?[n] ?? 0) >= 3 ? .green : .primary)
+                }
+                .frame(width: 42, height: 52)
+                .background(Color.white.opacity(0.08))
+                .cornerRadius(10)
+            }
+        }
+    }
+
+    private var ticGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 6), count: 3), spacing: 6) {
+            ForEach(0..<9, id: \.self) { i in
+                let owner = i < engine.ticOwners.count ? engine.ticOwners[i] : nil
+                let ownerPlayer = engine.players.first { $0.id == owner }
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(ownerPlayer?.color.opacity(0.3) ?? Color.white.opacity(0.08))
+                    if let ownerPlayer {
+                        Text(String(ownerPlayer.name.prefix(1)))
+                            .font(.title.bold())
+                            .foregroundColor(ownerPlayer.color)
+                    } else {
+                        Text(i < engine.ticTargets.count ? (engine.ticTargets[i] == 25 ? "BULL" : "\(engine.ticTargets[i])") : "")
+                            .font(.headline.bold())
+                    }
+                }
+                .frame(width: 64, height: 64)
+            }
+        }
+    }
+
     private func sideCard(_ player: Player) -> some View {
         let isCurrent = engine.currentPlayer?.id == player.id && engine.legInProgress
         return VStack(spacing: 3) {
@@ -175,11 +267,14 @@ struct GameView: View {
                 .font(.subheadline.bold())
                 .foregroundColor(player.color)
                 .lineLimit(1)
-            Text("\(engine.score(of: player))")
-                .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
-            Text(String(format: "Moy. %.0f", player.average3))
+            Text(engine.displayScore(for: player))
+                .font(.system(size: 30, weight: .heavy, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(engine.sideCaption(for: player))
                 .font(.caption2)
                 .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
@@ -206,7 +301,7 @@ struct PlayersView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Qui joue ? (\(engine.lineupIds.count) sélectionné(s), 2 à 10)") {
+                Section("Qui joue ? (\(engine.lineupIds.count) sélectionné(s), jusqu'à 10)") {
                     ForEach(engine.players) { player in
                         Button {
                             engine.toggleInLineup(player)
@@ -226,7 +321,7 @@ struct PlayersView: View {
                             }
                         }
                     }
-                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
+                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. La plupart des jeux demandent 2 joueurs minimum ; Bob's 27, l'Horloge et les Count-Up se jouent aussi seul, et le Morpion à 2 pile. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -237,7 +332,7 @@ struct PlayersView: View {
                             Circle().fill(player.color).frame(width: 22, height: 22)
                             VStack(alignment: .leading) {
                                 Text(player.name).font(.headline)
-                                Text(String(format: "Moyenne %.1f · %d fléchettes · %d manche(s) gagnée(s)",
+                                Text(String(format: "Moyenne X01 %.1f · %d fléchettes · %d victoire(s)",
                                             player.average3, player.dartsThrown, player.legsWon))
                                     .font(.caption)
                                     .foregroundColor(.secondary)
