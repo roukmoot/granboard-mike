@@ -22,7 +22,7 @@ extension GameEngine {
 
         // Résolutions de fin de tour selon le jeu
         switch mode {
-        case .x01:
+        case .x01, .x01Duo, .freeze01:
             if turnTotal == 180 {
                 message = "🎯 180 !!! \(player.name) est en feu !"
                 onEvent?(.oneEighty)
@@ -30,34 +30,22 @@ extension GameEngine {
         case .countUp:
             if turnTotal == 180 { onEvent?(.oneEighty) }
             advanceProgress(player)
+        case .multipleCountUp, .lowScore:
+            advanceProgress(player)
         case .cricketCountUp, .eaglesEye, .shootOut:
             advanceProgress(player)
-        case .halfIt, .bermuda:
+        case .halfIt, .bermuda, .splitScore:
             if turnPoints == 0 && !dartsThisTurn.isEmpty {
                 scores[player.id] = (score(of: player)) / 2
                 message = "✂️ \(player.name) rate la cible : score divisé par deux (\(score(of: player))) !"
                 onEvent?(.bust)
             }
             advanceProgress(player)
-        case .bobs27:
-            let p = progress[player.id] ?? 0
-            let target = GameEngine.bobsTargets[min(p, GameEngine.bobsTargets.count - 1)]
-            if turnHits == 0 {
-                let value = target == 25 ? 50 : target * 2
-                scores[player.id] = score(of: player) - value
-                message = "❌ Aucun double pour \(player.name) : −\(value) points."
-                if score(of: player) <= 0 {
-                    eliminated.insert(player.id)
-                    finished.insert(player.id)
-                    message = "💀 \(player.name) tombe à \(score(of: player)) : éliminé du Bob's 27 !"
-                }
-            }
-            if !eliminated.contains(player.id) { advanceProgress(player) }
-        case .golf:
+        case .golf, .golf18:
             let strokes = turnBest == 99 ? 5 : turnBest
             scores[player.id, default: 0] += strokes
             advanceProgress(player)
-        case .shanghai, .baseball:
+        case .shanghai, .shanghai20, .baseball:
             advanceProgress(player)
         case .allFives:
             if turnTotal % 5 == 0 {
@@ -111,13 +99,112 @@ extension GameEngine {
                 onEvent?(.oneEighty)
             }
             advanceProgress(player)
-        case .survivor, .targetT20:
+        case .survivor:
             advanceProgress(player)
-        case .checkoutChallenge:
+        case .beyondTop:
+            let target = knockTarget ?? 30
+            if turnTotal > target {
+                let gain = (turnTotal - target) / 10
+                scores[player.id, default: 0] += gain
+                message = "🔥 \(player.name) bat \(target) avec \(turnTotal) : +\(gain) point(s) bonus !"
+                if gain >= 5 { onEvent?(.oneEighty) }
+            } else {
+                lives[player.id] = (lives[player.id] ?? 0) - 1
+                message = "💥 \(player.name) fait \(turnTotal) ≤ \(target) : une vie en moins (plus que \(lives[player.id] ?? 0)) !"
+                onEvent?(.bust)
+                if (lives[player.id] ?? 0) <= 0 {
+                    eliminated.insert(player.id)
+                    finished.insert(player.id)
+                    message = "💀 \(player.name) est éliminé du Beyond Top !"
+                    checkLastStanding()
+                    if winnerId != nil { return }
+                }
+            }
+            knockTarget = turnTotal
             advanceProgress(player)
-            let np = progress[player.id] ?? 0
-            if np < GameEngine.checkoutTargets.count {
-                challengeLeft[player.id] = GameEngine.checkoutTargets[np]
+        case .nineLives:
+            if turnHits == 0 {
+                lives[player.id] = (lives[player.id] ?? 0) - 1
+                if (lives[player.id] ?? 0) <= 0 {
+                    eliminated.insert(player.id)
+                    finished.insert(player.id)
+                    message = "💀 \(player.name) perd sa dernière vie et est éliminé de l'Horloge à Vies !"
+                    checkLastStanding()
+                    if winnerId != nil { return }
+                } else {
+                    message = "💔 \(player.name) ne touche pas son numéro : une vie en moins (plus que \(lives[player.id] ?? 0)) !"
+                    onEvent?(.bust)
+                }
+            }
+        case .followLeader:
+            if player.id == leaderId {
+                if leaderTargetNumber == 0, !missionDone {
+                    let alive = lineup.filter { !eliminated.contains($0.id) }
+                    if let idx = alive.firstIndex(where: { $0.id == player.id }), alive.count > 1 {
+                        leaderId = alive[(idx + 1) % alive.count].id
+                        message = "Le chef n'a pas fixé de cible : \(alive[(idx + 1) % alive.count].name) devient le chef."
+                    }
+                }
+            } else if leaderTargetNumber != 0, !missionDone {
+                lives[player.id] = (lives[player.id] ?? 0) - 1
+                if (lives[player.id] ?? 0) <= 0 {
+                    eliminated.insert(player.id)
+                    finished.insert(player.id)
+                    message = "💀 \(player.name) ne copie pas la cible et perd sa dernière vie !"
+                    checkLastStanding()
+                    if winnerId != nil { return }
+                } else {
+                    message = "💥 \(player.name) ne copie pas la cible : une vie en moins (plus que \(lives[player.id] ?? 0)) !"
+                    onEvent?(.bust)
+                }
+            }
+        case .blackjack:
+            if turnTotal > 21 {
+                message = "💥 \(player.name) fait \(turnTotal) : bust, 0 point !"
+                onEvent?(.bust)
+            } else if turnTotal == 21 {
+                scores[player.id, default: 0] += 30
+                message = "🃏 BLACKJACK pour \(player.name) : 30 points !"
+                onEvent?(.oneEighty)
+            } else {
+                scores[player.id, default: 0] += turnTotal
+                message = "\(player.name) fait \(turnTotal) au Blackjack."
+            }
+            advanceProgress(player)
+        case .luckyBalloon:
+            if balloonPopped {
+                eliminated.insert(player.id)
+                finished.insert(player.id)
+                balloonTotal = 0
+                balloonLimit = Int.random(in: 350...550)
+                balloonPopped = false
+                let alive = lineup.filter { !eliminated.contains($0.id) }
+                if alive.count == 1, let winner = alive.first {
+                    finishMatch(winner: winner, text: "🏆 \(winner.name) est le dernier en jeu et gagne le Lucky Balloon !")
+                    return
+                }
+                message = "🎈💥 \(player.name) est éliminé ! Nouveau ballon pour les \(alive.count) joueurs restants."
+            }
+        case .suddenDeath:
+            roundTotals[player.id] = turnTotal
+            let active = lineup.filter { !eliminated.contains($0.id) }
+            if active.allSatisfy({ roundTotals[$0.id] != nil }) {
+                let totals = active.map { roundTotals[$0.id] ?? 0 }
+                let minTotal = totals.min() ?? 0
+                let losers = active.filter { (roundTotals[$0.id] ?? 0) == minTotal }
+                if losers.count < active.count {
+                    for loser in losers {
+                        eliminated.insert(loser.id)
+                        finished.insert(loser.id)
+                    }
+                    message = "💀 Manche terminée : \(losers.map { $0.name }.joined(separator: ", ")) éliminé(s) avec \(minTotal) points !"
+                    roundTotals = [:]
+                    checkLastStanding()
+                    if winnerId != nil { return }
+                } else {
+                    message = "Égalité à \(minTotal) : personne ne sort, on rejoue la manche !"
+                    roundTotals = [:]
+                }
             }
         case .scram:
             let l2 = lineup
@@ -140,11 +227,25 @@ extension GameEngine {
             resetTurnTrackers()
             if let np2 = currentPlayer { onEvent?(.turnChanged(colorHex: np2.colorHex)) }
             return
-        case .cricket, .cutThroat, .tactics:
+        case .cricket, .cutThroat, .tactics, .cricketDuo:
             progress[player.id] = (progress[player.id] ?? 0) + 1
             if lineup.allSatisfy({ (progress[$0.id] ?? 0) >= 30 }) {
                 finishByScore(lowestWins: mode == .cutThroat,
                               text: "🏆 30 manches jouées : \(currentLeaderName()) gagne au score !")
+                return
+            }
+        case .noScoreCricket, .hiddenCricket:
+            progress[player.id] = (progress[player.id] ?? 0) + 1
+            if lineup.allSatisfy({ (progress[$0.id] ?? 0) >= 30 }) {
+                let targets = marksTargets
+                func rank(_ p: Player) -> Int {
+                    let closed = targets.filter { (marks[p.id]?[$0] ?? 0) >= 3 }.count
+                    let total = targets.reduce(0) { $0 + (marks[p.id]?[$1] ?? 0) }
+                    return closed * 100 + total
+                }
+                if let best = lineup.max(by: { rank($0) < rank($1) }) {
+                    finishMatch(winner: best, text: "🏆 30 manches jouées : \(best.name) a fermé le plus de cibles !")
+                }
                 return
             }
         default:
@@ -156,7 +257,7 @@ extension GameEngine {
         // Partie terminée pour tout le monde (jeux à étapes) ?
         if stepsCount(for: mode) > 0,
            lineup.allSatisfy({ finished.contains($0.id) || eliminated.contains($0.id) }) {
-            finishByScore(lowestWins: mode == .golf, text: nil)
+            finishByScore(lowestWins: mode == .golf || mode == .golf18 || mode == .lowScore, text: nil)
             return
         }
 
@@ -203,6 +304,16 @@ extension GameEngine {
         if let idx = players.firstIndex(where: { $0.id == winner.id }) {
             players[idx].legsWon += 1
         }
+        // Jeux en équipes : la victoire compte aussi pour le partenaire.
+        if mode == .x01Duo || mode == .cricketDuo || mode == .freeze01 {
+            let l = lineup
+            if let li = l.firstIndex(where: { $0.id == winner.id }), l.count == 4 {
+                let partner = l[(li + 2) % 4]
+                if let pi = players.firstIndex(where: { $0.id == partner.id }) {
+                    players[pi].legsWon += 1
+                }
+            }
+        }
         message = text
         onEvent?(.legWon(colorHex: winner.colorHex))
     }
@@ -224,10 +335,21 @@ extension GameEngine {
         eliminated = snap.eliminated
         finished = snap.finished
         ticOwners = snap.ticOwners
-        challengeLeft = snap.challengeLeft
         scramPhase = snap.scramPhase
         scramClosed = snap.scramClosed
         scramRound = snap.scramRound
+        hiddenTargets = snap.hiddenTargets
+        foxId = snap.foxId
+        leaderId = snap.leaderId
+        leaderTargetNumber = snap.leaderTargetNumber
+        leaderTargetMult = snap.leaderTargetMult
+        bingoCards = snap.bingoCards
+        conquestOwners = snap.conquestOwners
+        ballHolder = snap.ballHolder
+        balloonTotal = snap.balloonTotal
+        balloonLimit = snap.balloonLimit
+        balloonPopped = snap.balloonPopped
+        roundTotals = snap.roundTotals
         knockTarget = snap.knockTarget
         currentMission = snap.currentMission
         treasureHidden = snap.treasureHidden
@@ -258,14 +380,25 @@ extension GameEngine {
             eliminated: eliminated,
             finished: finished,
             ticOwners: ticOwners,
-            challengeLeft: challengeLeft,
-            scramPhase: scramPhase,
-            scramClosed: scramClosed,
-            scramRound: scramRound,
             knockTarget: knockTarget,
             currentMission: currentMission,
             treasureHidden: treasureHidden,
             treasureRound: treasureRound,
+            scramPhase: scramPhase,
+            scramClosed: scramClosed,
+            scramRound: scramRound,
+            hiddenTargets: hiddenTargets,
+            ballHolder: ballHolder,
+            balloonTotal: balloonTotal,
+            balloonLimit: balloonLimit,
+            balloonPopped: balloonPopped,
+            roundTotals: roundTotals,
+            foxId: foxId,
+            leaderId: leaderId,
+            leaderTargetNumber: leaderTargetNumber,
+            leaderTargetMult: leaderTargetMult,
+            bingoCards: bingoCards,
+            conquestOwners: conquestOwners,
             turnPoints: turnPoints,
             turnBeds: turnBeds,
             turnBest: turnBest,
@@ -273,7 +406,7 @@ extension GameEngine {
             missionDone: missionDone,
             message: message,
             winnerId: winnerId
-        ))
+        )))
         if snapshots.count > 300 { snapshots.removeFirst() }
     }
 
