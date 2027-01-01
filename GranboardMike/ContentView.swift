@@ -35,6 +35,8 @@ struct ContentView: View {
 }
 
 // MARK: - Écran de partie (pensé pour la recopie sur la TV via l'Apple TV)
+// Scores répartis des deux côtés : positions impaires à gauche, paires à
+// droite — 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.
 
 struct GameView: View {
     @ObservedObject var engine: GameEngine
@@ -43,33 +45,78 @@ struct GameView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                HStack(spacing: 12) {
-                    if let a = engine.playerA { playerCard(a, isCurrent: engine.currentIndex == 0) }
-                    if let b = engine.playerB { playerCard(b, isCurrent: engine.currentIndex == 1) }
+            VStack(spacing: 14) {
+                Picker("Mode", selection: $engine.startScoreSetting) {
+                    Text("301").tag(301)
+                    Text("501").tag(501)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 260)
+                .disabled(engine.legInProgress)
+
+                HStack(alignment: .top, spacing: 10) {
+                    // Colonne gauche
+                    VStack(spacing: 8) {
+                        ForEach(engine.leftPlayers) { player in
+                            sideCard(player)
+                        }
+                    }
+                    .frame(width: 118)
+
+                    // Centre : joueur en cours, en grand
+                    VStack(spacing: 10) {
+                        if let current = engine.currentPlayer, !engine.scores.isEmpty {
+                            Text(current.name)
+                                .font(.title.bold())
+                                .foregroundColor(current.color)
+                                .lineLimit(1)
+                            Text("\(engine.score(of: current))")
+                                .font(.system(size: 92, weight: .heavy, design: .rounded).monospacedDigit())
+                            Text(String(format: "Moy. %.1f · Manches %d", current.average3, current.legsWon))
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        } else {
+                            Text("Prêt ?")
+                                .font(.system(size: 60, weight: .heavy, design: .rounded))
+                            Text("Choisis le mode et les joueurs dans l'onglet Joueurs.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+
+                        HStack(spacing: 8) {
+                            ForEach(0..<3, id: \.self) { i in
+                                Text(i < engine.dartsThisTurn.count ? engine.dartsThisTurn[i].label : "·")
+                                    .font(.title3.bold().monospaced())
+                                    .frame(width: 62, height: 42)
+                                    .background(Color.white.opacity(0.08))
+                                    .cornerRadius(10)
+                            }
+                        }
+
+                        if let current = engine.currentPlayer, engine.legInProgress,
+                           let hint = engine.checkoutHint(for: engine.score(of: current)) {
+                            Text("Sortie : \(hint)")
+                                .font(.headline)
+                                .foregroundColor(.yellow)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    // Colonne droite
+                    VStack(spacing: 8) {
+                        ForEach(engine.rightPlayers) { player in
+                            sideCard(player)
+                        }
+                    }
+                    .frame(width: 118)
                 }
 
                 Text(engine.message)
                     .font(.title3.bold())
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-
-                HStack(spacing: 10) {
-                    ForEach(0..<3, id: \.self) { i in
-                        Text(i < engine.dartsThisTurn.count ? engine.dartsThisTurn[i].label : "·")
-                            .font(.title2.bold().monospaced())
-                            .frame(width: 74, height: 48)
-                            .background(Color.white.opacity(0.08))
-                            .cornerRadius(12)
-                    }
-                }
-
-                if let current = engine.currentPlayer, engine.legInProgress,
-                   let hint = engine.checkoutHint(for: engine.score(of: current)) {
-                    Text("Sortie possible : \(hint)")
-                        .font(.headline)
-                        .foregroundColor(.yellow)
-                }
 
                 HStack(spacing: 12) {
                     Button("▶️ Nouvelle manche") { engine.startLeg() }
@@ -121,26 +168,27 @@ struct GameView: View {
         .background(Color(hex: "#07090D").ignoresSafeArea())
     }
 
-    private func playerCard(_ player: Player, isCurrent: Bool) -> some View {
-        VStack(spacing: 6) {
+    private func sideCard(_ player: Player) -> some View {
+        let isCurrent = engine.currentPlayer?.id == player.id && engine.legInProgress
+        return VStack(spacing: 3) {
             Text(player.name)
-                .font(.title2.bold())
+                .font(.subheadline.bold())
                 .foregroundColor(player.color)
                 .lineLimit(1)
             Text("\(engine.score(of: player))")
-                .font(.system(size: 76, weight: .heavy, design: .rounded).monospacedDigit())
-            Text(String(format: "Moy. %.1f · Manches %d", player.average3, player.legsWon))
-                .font(.caption)
+                .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
+            Text(String(format: "Moy. %.0f", player.average3))
+                .font(.caption2)
                 .foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(player.color.opacity(isCurrent && engine.legInProgress ? 0.22 : 0.07))
+        .padding(.vertical, 8)
+        .background(player.color.opacity(isCurrent ? 0.25 : 0.07))
         .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(player.color, lineWidth: isCurrent && engine.legInProgress ? 4 : 1)
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(player.color, lineWidth: isCurrent ? 3 : 1)
         )
-        .cornerRadius(18)
+        .cornerRadius(14)
     }
 }
 
@@ -152,22 +200,35 @@ struct PlayersView: View {
     @State private var newColorHex: String = "#FFD54F"
 
     private let palette = ["#00E676", "#40C4FF", "#FFD54F", "#FF6E40",
-                           "#FF4081", "#B388FF", "#FF9800", "#FFFFFF"]
+                           "#FF4081", "#B388FF", "#FF9800", "#FFFFFF",
+                           "#69F0AE", "#FF5252"]
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Qui joue ?") {
-                    Picker("Joueur A", selection: $engine.playerAId) {
-                        ForEach(engine.players) { player in
-                            Text(player.name).tag(Optional(player.id))
+                Section("Qui joue ? (\(engine.lineupIds.count) sélectionné(s), 2 à 10)") {
+                    ForEach(engine.players) { player in
+                        Button {
+                            engine.toggleInLineup(player)
+                        } label: {
+                            HStack {
+                                Circle().fill(player.color).frame(width: 22, height: 22)
+                                Text(player.name).foregroundColor(.primary)
+                                Spacer()
+                                if let pos = engine.lineupIds.firstIndex(of: player.id) {
+                                    Text("\(pos + 1)")
+                                        .font(.headline.bold().monospaced())
+                                        .foregroundColor(.black)
+                                        .frame(width: 28, height: 28)
+                                        .background(player.color)
+                                        .clipShape(Circle())
+                                }
+                            }
                         }
                     }
-                    Picker("Joueur B", selection: $engine.playerBId) {
-                        ForEach(engine.players) { player in
-                            Text(player.name).tag(Optional(player.id))
-                        }
-                    }
+                    Text("Touche un joueur pour l'ajouter ou le retirer. Le numéro = l'ordre de lancer. À l'écran, les scores se répartissent des deux côtés : 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
 
                 Section("Comptes (sauvegardés sur l'iPhone)") {
