@@ -47,7 +47,7 @@ final class GranboardBLE: NSObject, ObservableObject, CBCentralManagerDelegate, 
         case .poweredOn:
             statusText = "Bluetooth prêt. Appuie sur « Connecter la cible »."
         case .unauthorized:
-            statusText = "Bluetooth refusé pour l'appli : Réglages → Granboard Mike → Bluetooth."
+            statusText = "Bluetooth refusé pour l'appli : Réglages → Sacoche Darts → Bluetooth."
         case .poweredOff:
             statusText = "Bluetooth éteint sur l'iPhone."
         default:

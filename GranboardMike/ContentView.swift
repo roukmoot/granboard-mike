@@ -5,8 +5,10 @@ struct ContentView: View {
     @StateObject private var engine = GameEngine()
     @StateObject private var ble = GranboardBLE()
     @StateObject private var hue = HueClient()
+    @State private var showSplash = true
 
     var body: some View {
+        ZStack {
         TabView {
             GameView(engine: engine, ble: ble)
                 .tabItem { Label("Partie", systemImage: "target") }
@@ -18,7 +20,16 @@ struct ContentView: View {
                 .tabItem { Label("Hue", systemImage: "lightbulb.fill") }
         }
         .preferredColorScheme(.dark)
+        if showSplash {
+            SplashView()
+                .transition(.opacity)
+                .zIndex(1)
+        }
+        }
         .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                withAnimation(.easeOut(duration: 0.5)) { showSplash = false }
+            }
             UIApplication.shared.isIdleTimerDisabled = true   // écran toujours allumé en partie
             ble.onHit = { hit in engine.addDart(hit) }
             ble.onResetButton = { engine.endTurnFromBoard() }
@@ -34,6 +45,21 @@ struct ContentView: View {
     }
 }
 
+// MARK: - Écran d'accueil (logo officiel Sacoche Darts)
+
+struct SplashView: View {
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            Image("LogoSacoche")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 430)
+                .padding(24)
+        }
+    }
+}
+
 // MARK: - Écran de partie (pensé pour la recopie sur la TV via l'Apple TV)
 // Scores répartis des deux côtés : positions impaires à gauche, paires à
 // droite — 2 joueurs = 1 de chaque côté, 10 joueurs = 5 de chaque côté.
@@ -45,9 +71,26 @@ struct GameView: View {
 
     private let categories = ["Compétition", "Classiques", "Fun"]
 
+    // L'écran recopié (TV) est en PAYSAGE : la mise en page s'adapte
+    // automatiquement quand la largeur dépasse la hauteur.
     var body: some View {
+        GeometryReader { geo in
+        let isLandscape = geo.size.width > geo.size.height
         ScrollView {
             VStack(spacing: 14) {
+                // Bandeau de marque Sacoche Darts (logo officiel validé par Mike)
+                HStack(spacing: 8) {
+                    Image("EmblemSacoche")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 54)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    Text("SACOCHE DARTS")
+                        .font(.system(.headline, design: .serif).bold())
+                        .foregroundColor(Color(hex: "#D8BC8A"))
+                        .tracking(2)
+                }
+
                 // Choix du jeu
                 Menu {
                     ForEach(categories, id: \.self) { category in
@@ -69,6 +112,7 @@ struct GameView: View {
                     .cornerRadius(12)
                 }
                 .disabled(engine.legInProgress)
+
                 if engine.mode == .x01 || engine.mode == .x01Duo || engine.mode == .freeze01 || engine.mode == .grandPrix {
                     Picker("Distance", selection: $engine.startScoreSetting) {
                         Text("301").tag(301)
@@ -87,6 +131,10 @@ struct GameView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 520)
 
+                if engine.scores.isEmpty {
+                    leaderboard
+                }
+
                 HStack(alignment: .top, spacing: 10) {
                     // Colonne gauche
                     VStack(spacing: 8) {
@@ -94,7 +142,7 @@ struct GameView: View {
                             sideCard(player)
                         }
                     }
-                    .frame(width: 118)
+                    .frame(width: isLandscape ? 190 : 118)
 
                     // Centre : joueur en cours, en grand
                     VStack(spacing: 10) {
@@ -104,7 +152,7 @@ struct GameView: View {
                                 .foregroundColor(current.color)
                                 .lineLimit(1)
                             Text(engine.displayScore(for: current))
-                                .font(.system(size: 76, weight: .heavy, design: .rounded).monospacedDigit())
+                                .font(.system(size: isLandscape ? 128 : 76, weight: .heavy, design: .rounded).monospacedDigit())
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.5)
                             Text(engine.sideCaption(for: current))
@@ -153,14 +201,19 @@ struct GameView: View {
                             sideCard(player)
                         }
                     }
-                    .frame(width: 118)
+                    .frame(width: isLandscape ? 190 : 118)
                 }
+
                 Text(engine.message)
                     .font(.title3.bold())
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
 
                 HStack(spacing: 12) {
+                    if !engine.scores.isEmpty {
+                        Button("🏁 Retour au lancement") { engine.backToSetup() }
+                            .buttonStyle(.bordered)
+                    }
                     Button("▶️ Nouvelle partie") { engine.startMatch() }
                         .buttonStyle(.borderedProminent)
                     Button("↩️ Annuler") { engine.undo() }
@@ -208,6 +261,69 @@ struct GameView: View {
             .padding()
         }
         .background(Color(hex: "#07090D").ignoresSafeArea())
+        }
+    }
+
+    // MARK: Classement Top 10 du jeu sélectionné (affiché au lancement du jeu)
+
+    private var leaderboardEntries: [(player: Player, value: String)] {
+        let mode = engine.mode
+        let lowestWins: Set<GameMode> = [.golf, .golf18, .lowScore, .cutThroat]
+        let x01Family: Set<GameMode> = [.x01, .x01Duo, .freeze01, .grandPrix]
+        let victoryGames: Set<GameMode> = [.killer, .blindKiller, .knockout, .followLeader]
+        if x01Family.contains(mode) {
+            return engine.players.filter { $0.dartsThrown > 0 }
+                .sorted { $0.average3 > $1.average3 }
+                .prefix(10)
+                .map { (player: $0, value: String(format: "Moy. %.1f · %d vict.", $0.average3, $0.legsWon)) }
+        }
+        if victoryGames.contains(mode) {
+            return engine.players.filter { $0.legsWon > 0 }
+                .sorted { $0.legsWon > $1.legsWon }
+                .prefix(10)
+                .map { (player: $0, value: "\($0.legsWon) victoire(s)") }
+        }
+        let key = mode.rawValue
+        let entries = engine.players.compactMap { p -> (player: Player, score: Int)? in
+            guard let s = p.records[key] else { return nil }
+            return (player: p, score: s)
+        }
+        let sorted = entries.sorted { a, b in
+            lowestWins.contains(mode) ? a.score < b.score : a.score > b.score
+        }
+        return sorted.prefix(10).map { (player: $0.player, value: "\($0.score)") }
+    }
+
+    private var leaderboard: some View {
+        VStack(spacing: 6) {
+            Text("🏆 Top 10 — \(engine.mode.title)")
+                .font(.headline)
+            if leaderboardEntries.isEmpty {
+                Text("Aucun classement pour ce jeu pour l'instant : terminez une partie pour l'ouvrir.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                ForEach(Array(leaderboardEntries.enumerated()), id: \.offset) { index, entry in
+                    HStack(spacing: 8) {
+                        Text(index == 0 ? "🥇" : index == 1 ? "🥈" : index == 2 ? "🥉" : "\(index + 1).")
+                            .frame(width: 30)
+                        Circle().fill(entry.player.color).frame(width: 14, height: 14)
+                        Text(entry.player.name)
+                            .font(.subheadline.bold())
+                            .lineLimit(1)
+                        Spacer()
+                        Text(entry.value)
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: 420)
+                }
+            }
+        }
+        .padding(10)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(14)
     }
 
     private func markSymbol(_ marks: Int) -> String {
@@ -235,6 +351,7 @@ struct GameView: View {
             }
         }
     }
+
     private var ticGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 6), count: 3), spacing: 6) {
             ForEach(0..<9, id: \.self) { i in
@@ -283,6 +400,7 @@ struct GameView: View {
         .cornerRadius(14)
     }
 }
+
 // MARK: - Comptes joueurs
 
 struct PlayersView: View {
@@ -370,6 +488,7 @@ struct PlayersView: View {
         }
     }
 }
+
 // MARK: - Cible Granboard
 
 struct BoardView: View {
