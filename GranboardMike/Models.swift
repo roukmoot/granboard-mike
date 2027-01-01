@@ -9,6 +9,8 @@ struct Player: Identifiable, Codable, Equatable {
     var dartsThrown: Int = 0
     var totalPoints: Int = 0
     var legsWon: Int = 0
+    /// Meilleur score par jeu (clé = GameMode.rawValue), gardé sur l'iPhone.
+    var records: [String: Int] = [:]
 
     /// Moyenne pour 3 fléchettes, comme à la télé.
     var average3: Double {
@@ -70,7 +72,6 @@ enum GameMode: String, CaseIterable, Identifiable {
     case ticTacToe, knockout, gotcha, funMission, treasure, survivor, football, luckyBalloon, suddenDeath, blackjack, foxHunt, followLeader, bingo, horseRace, conquest, nineLives, beyondTop, battleship, bowling, blindKiller, wildCricket
 
     var id: String { rawValue }
-
     var title: String {
         switch self {
         case .x01: return "X01 (301 / 501 / 701 / 901)"
@@ -89,7 +90,7 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .golf: return "Golf (9 trous)"
         case .baseball: return "Baseball"
         case .allFives: return "All Fives (51 par 5)"
-        case .scram: return "Scram (2 joueurs)"
+        case .scram: return "Scram"
         case .ticTacToe: return "Morpion (Tic Tac Toe)"
         case .knockout: return "Knockout"
         case .gotcha: return "Gotcha 301"
@@ -144,8 +145,8 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .golf: return "9 trous (le trou N vise le N). Ta meilleure fléchette compte : triple = 1 coup, double = 2, simple = 3, rien = 5. Le plus petit total gagne."
         case .baseball: return "9 manches : la manche N vise le N. Simple = 1 point, double = 2, triple = 3. Le plus de points après 9 manches gagne."
         case .allFives: return "Le total de tes 3 fléchettes doit être divisible par 5 : tu marques total ÷ 5. Premier à exactement 51 (dépasser = 0 point ce tour)."
-        case .scram: return "2 joueurs. Le premier bloque des numéros avec ses 3 fléchettes, le second marque des points sur les numéros restés ouverts. Puis on échange les rôles. 4 manches."
-        case .ticTacToe: return "2 joueurs. Chaque case a un numéro : touche-le pour prendre la case. Une ligne de 3 gagne. Le centre = le BULL."
+        case .scram: return "Le premier joueur bloque des numéros avec ses 3 fléchettes, le suivant marque des points sur les numéros restés ouverts. Puis les rôles tournent. 4 manches."
+        case .ticTacToe: return "Chaque case a un numéro : touche-le pour prendre la case. Une ligne de 3 gagne. Le centre = le BULL."
         case .knockout: return "Bats le score du joueur précédent, sinon tu perds une de tes 3 vies. Dernier vivant gagne. LE jeu fun des groupes."
         case .gotcha: return "Monte à exactement 301. Si tu tombes exactement sur le total d'un adversaire, il repart à 0 ! Dépasser 301 = tour annulé."
         case .funMission: return "Façon Gran : chaque tour, une mission rigolote tirée au hasard (un double, un triple, le centre, 60 points…). 8 tours, le plus de missions réussies gagne."
@@ -169,12 +170,12 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .nineLives: return "L'Horloge en mode survie : avance de numéro en numéro (1 à 20 puis le centre), mais un tour complet sans toucher ton numéro te coûte une vie. 3 vies, dernier en jeu ou premier au bout gagne."
         case .shanghai20: return "Le Shanghai en version longue : 20 manches, la manche N vise le N. Simple + double + triple du numéro dans le même tour = Shanghai, victoire immédiate !"
         case .beyondTop: return "Façon Gran : bats le score du joueur précédent, sinon tu perds une de tes 6 vies. La cible de départ est 30. Chaque dizaine de points au-dessus du score à battre = 1 point bonus. 10 manches, ou dernier vivant."
-        case .freeze01: return "LE jeu d'équipe de Gran, à 4 joueurs (équipes : joueurs 1+3 contre 2+4). Chacun descend son propre score façon X01, mais tu ne peux SORTIR que si le score restant de ton partenaire est plus petit que le total des deux adversaires. Sinon tu es GELÉ : descends ton score sans sortir. Première équipe qui sort gagne."
-        case .x01Duo: return "Le X01 en équipes de 2, à 4 joueurs (équipes : joueurs 1+3 contre 2+4). Un seul score par équipe, les partenaires jouent à tour de rôle. Sortie en double, comme au X01."
-        case .cricketDuo: return "Le Cricket en équipes de 2, à 4 joueurs (équipes : joueurs 1+3 contre 2+4). Marques et points partagés dans l'équipe. Fermez tout avec le meilleur score d'équipe."
+        case .freeze01: return "LE jeu d'équipe de Gran, en deux camps (positions impaires contre paires), à 4, 6, 8 ou 10 joueurs. Chacun descend son propre score façon X01, mais tu ne peux SORTIR que si le meilleur reste de ton camp est plus petit que le total des adversaires. Sinon tu es GELÉ : descends ton score sans sortir. Premier camp qui sort gagne."
+        case .x01Duo: return "Le X01 en deux camps (positions impaires contre paires), à 4, 6, 8 ou 10 joueurs. Un seul score par camp, les partenaires jouent à tour de rôle. Sortie en double, comme au X01."
+        case .cricketDuo: return "Le Cricket en deux camps (positions impaires contre paires), à 4, 6, 8 ou 10 joueurs. Marques et points partagés dans le camp. Fermez tout avec le meilleur score d'équipe."
         case .grandPrix: return "Le format du World Grand Prix : 501 où il faut ENTRER par un double avant de marquer, et sortir par un double. Tant que tu n'as pas touché de double, tes points ne comptent pas !"
-        case .englishCricket: return "Le classique des pubs anglais, à 2 joueurs ou en équipes de 2 (4 joueurs). Un camp est à la BATTE : ses tours marquent des runs (total du tour au-dessus de 40). L'autre camp LANCE : chaque centre prend un guichet (25 = 1, BULL = 2). À 10 guichets, on change de camp. Le plus de runs après les deux manches gagne."
-        case .battleship: return "2 joueurs. L'appli cache 5 bateaux (5 numéros secrets) pour chacun. À ton tour, vise les numéros pour couler les bateaux adverses : touché = un bateau coule. Le premier qui coule les 5 bateaux de l'autre gagne."
+        case .englishCricket: return "Le classique des pubs anglais, à 2 joueurs ou en deux camps (positions impaires contre paires). Un camp est à la BATTE : ses tours marquent des runs (total du tour au-dessus de 40). L'autre camp LANCE : chaque centre prend un guichet (25 = 1, BULL = 2). À 10 guichets, on change de camp. Le plus de runs après les deux manches gagne."
+        case .battleship: return "L'appli cache 5 bateaux (5 numéros secrets) pour chacun. À ton tour, tu vises les bateaux du joueur SUIVANT : touché = un bateau coule. Le premier qui coule les 5 bateaux de son adversaire gagne."
         case .bowling: return "10 manches comme au bowling : la manche N vise le numéro N. Chaque touche fait tomber des quilles (simple 1, double 2, triple 3, 10 quilles max par manche). 10 quilles = 5 points bonus. Le plus gros total gagne."
         case .blindKiller: return "Le Killer dont PERSONNE ne connaît son numéro, pas même toi ! Touche des doubles au hasard : si c'est le tien, tu deviens Killer (et tu découvres ton numéro). Ensuite, enlève les vies des autres sur leurs doubles. Dernier vivant gagne."
         case .wildCricket: return "Le Cricket avec un JOKER : à chaque manche, un numéro joker est tiré au hasard. Le toucher pose tes marques sur ton premier numéro pas encore fermé. Points et fermetures comme au Cricket."
@@ -208,7 +209,6 @@ struct Mission: Equatable {
     var param: Int
     var label: String
 }
-
 // MARK: - Moteur de jeu (tous les modes)
 
 final class GameEngine: ObservableObject {
@@ -334,7 +334,6 @@ final class GameEngine: ObservableObject {
         }
         lineupIds = Array(players.prefix(2)).map { $0.id }
     }
-
     /// Les joueurs de la partie, dans l'ordre.
     var lineup: [Player] { lineupIds.compactMap { id in players.first { $0.id == id } } }
     var currentPlayer: Player? {
@@ -370,10 +369,13 @@ final class GameEngine: ObservableObject {
     func isFrozen(_ player: Player) -> Bool {
         guard mode == .freeze01 else { return false }
         let l = lineup
-        guard let idx = l.firstIndex(where: { $0.id == player.id }), l.count == 4 else { return false }
-        let partner = l[(idx + 2) % 4]
-        let oppTotal = l.filter { $0.id != player.id && $0.id != partner.id }.reduce(0) { $0 + score(of: $1) }
-        return score(of: partner) >= oppTotal
+        guard let idx = l.firstIndex(where: { $0.id == player.id }) else { return false }
+        let mySide = idx % 2
+        let mates = l.enumerated().filter { $0.offset % 2 == mySide && $0.offset != idx }.map { $0.element }
+        guard !mates.isEmpty else { return false }
+        let oppTotal = l.enumerated().filter { $0.offset % 2 != mySide }.reduce(0) { $0 + score(of: $1.element) }
+        let bestMate = mates.map { score(of: $0) }.min() ?? 0
+        return bestMate >= oppTotal
     }
 
     func score(of player: Player) -> Int {
@@ -483,7 +485,6 @@ final class GameEngine: ObservableObject {
         default: return 0
         }
     }
-
     // MARK: Affichage (cartes latérales et centre)
 
     func displayScore(for player: Player) -> String {
@@ -580,7 +581,6 @@ final class GameEngine: ObservableObject {
         case .wildCricket: return "points · 🃏 joker : \(wildNumber == 25 ? "BULL" : "\(wildNumber)") · 🏆 \(player.legsWon)"
         }
     }
-
     /// Consigne affichée en grand pour le joueur en cours.
     func centerInfo(for player: Player) -> String? {
         let p = progress[player.id] ?? 0
@@ -590,7 +590,7 @@ final class GameEngine: ObservableObject {
         case .freeze01:
             let hint = checkoutHint(for: score(of: player)).map { "Sortie : \($0)" } ?? "descends ton score"
             return isFrozen(player)
-                ? "❄️ GELÉ : tu ne peux pas sortir (ton partenaire doit passer sous le total adverse) — \(hint)"
+                ? "❄️ GELÉ : tu ne peux pas sortir (le meilleur reste de ton camp doit passer sous le total adverse) — \(hint)"
                 : "✅ Sortie autorisée en double — \(hint)"
         case .cricket, .cutThroat, .cricketDuo:
             return "Ferme : 20 · 19 · 18 · 17 · 16 · 15 · BULL"
