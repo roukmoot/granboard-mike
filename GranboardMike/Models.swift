@@ -37,13 +37,15 @@ struct DartHit: Identifiable, Equatable {
     var label: String      // "S20", "T20", "D16", "25", "BULL", "0"
     var points: Int
     var isDouble: Bool     // pour la sortie en double (le bull intérieur compte)
+    var number: Int        // 1 à 20, 25 pour le centre, 0 pour un raté
+    var mult: Int          // 0 = raté, 1 = simple, 2 = double, 3 = triple
 
-    static func single(_ n: Int) -> DartHit { DartHit(label: "S\(n)", points: n, isDouble: false) }
-    static func double(_ n: Int) -> DartHit { DartHit(label: "D\(n)", points: n * 2, isDouble: true) }
-    static func triple(_ n: Int) -> DartHit { DartHit(label: "T\(n)", points: n * 3, isDouble: false) }
-    static let outerBull = DartHit(label: "25", points: 25, isDouble: false)
-    static let innerBull = DartHit(label: "BULL", points: 50, isDouble: true)
-    static let miss = DartHit(label: "0", points: 0, isDouble: false)
+    static func single(_ n: Int) -> DartHit { DartHit(label: "S\(n)", points: n, isDouble: false, number: n, mult: 1) }
+    static func double(_ n: Int) -> DartHit { DartHit(label: "D\(n)", points: n * 2, isDouble: true, number: n, mult: 2) }
+    static func triple(_ n: Int) -> DartHit { DartHit(label: "T\(n)", points: n * 3, isDouble: false, number: n, mult: 3) }
+    static let outerBull = DartHit(label: "25", points: 25, isDouble: false, number: 25, mult: 1)
+    static let innerBull = DartHit(label: "BULL", points: 50, isDouble: true, number: 25, mult: 2)
+    static let miss = DartHit(label: "0", points: 0, isDouble: false, number: 0, mult: 0)
 }
 
 // MARK: - Événements pour les effets Hue
@@ -55,37 +57,172 @@ enum GameEvent {
     case legWon(colorHex: String)
 }
 
-// MARK: - Moteur 301 / 501, de 2 à 10 joueurs
+// MARK: - Les jeux (le meilleur de chaque marque, plus les classiques fun)
+
+enum GameMode: String, CaseIterable, Identifiable {
+    // Compétition
+    case x01, cricket, cutThroat
+    // Entraînement (façon Gran / Dartslive)
+    case countUp, cricketCountUp, eaglesEye, shootOut, halfIt, bermuda, bobs27
+    // Classiques des pubs
+    case clock, shanghai, killer, golf, baseball, allFives
+    // Fun
+    case ticTacToe, knockout, gotcha, funMission, treasure
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .x01: return "X01 (301 / 501 / 701 / 901)"
+        case .cricket: return "Cricket"
+        case .cutThroat: return "Cricket Cut-Throat"
+        case .countUp: return "Count-Up"
+        case .cricketCountUp: return "Cricket Count-Up"
+        case .eaglesEye: return "Eagle's Eye"
+        case .shootOut: return "Shoot Out"
+        case .halfIt: return "Half-It"
+        case .bermuda: return "Bermuda Triangle"
+        case .bobs27: return "Bob's 27"
+        case .clock: return "Horloge (Around the Clock)"
+        case .shanghai: return "Shanghai"
+        case .killer: return "Killer"
+        case .golf: return "Golf (9 trous)"
+        case .baseball: return "Baseball"
+        case .allFives: return "All Fives (51 par 5)"
+        case .ticTacToe: return "Morpion (Tic Tac Toe)"
+        case .knockout: return "Knockout"
+        case .gotcha: return "Gotcha 301"
+        case .funMission: return "Fun Mission"
+        case .treasure: return "Chasse au trésor"
+        }
+    }
+
+    var rules: String {
+        switch self {
+        case .x01: return "Descends à exactement 0, sortie en double. Le grand classique des compétitions (Gran, Dartslive)."
+        case .cricket: return "Ferme le 15 à 20 et le centre (3 marques), puis marque des points tant qu'un adversaire n'a pas fermé."
+        case .cutThroat: return "Cricket inversé : tes points vont aux adversaires qui n'ont pas fermé. Le plus petit score gagne."
+        case .countUp: return "8 manches pour marquer le plus de points possible. L'entraînement de base de Gran et Dartslive."
+        case .cricketCountUp: return "Façon Dartslive : chaque manche impose un numéro (20, 19, 18, 17, 16, 15, centre). Seul ce numéro marque."
+        case .eaglesEye: return "Façon Dartslive : seul le centre compte (25 ou 50), 8 manches. Le plus gros total gagne."
+        case .shootOut: return "Façon Dartslive : chaque numéro ne peut être ouvert qu'une fois. Points = numéro × numéros déjà ouverts. 8 manches."
+        case .halfIt: return "9 cibles imposées (15, 16, double, 17, 18, triple, 19, 20, centre). Un tour sans toucher la cible = score divisé par deux !"
+        case .bermuda: return "Half-It en 13 cibles : 12, 13, 14, double, 15, 16, 17, triple, 18, 19, 20, 25, BULL. Un tour raté = score divisé par deux."
+        case .bobs27: return "Entraînement doubles de Bob Anderson : tu pars de 27, 3 fléchettes par double (D1 à D20 puis BULL). Aucun touché = tu perds la valeur du double. Sous 0, éliminé."
+        case .clock: return "Touche les numéros dans l'ordre, de 1 à 20, puis le centre. Le premier au bout gagne."
+        case .shanghai: return "Manche 1 = le 1, manche 2 = le 2… jusqu'à 7. Simple + double + triple du numéro dans le même tour = Shanghai, victoire immédiate !"
+        case .killer: return "Le jeu de groupe des pubs : touche le double de TON numéro pour devenir Killer, puis enlève les 3 vies des autres sur leurs doubles. Dernier vivant gagne."
+        case .golf: return "9 trous (le trou N vise le N). Ta meilleure fléchette compte : triple = 1 coup, double = 2, simple = 3, rien = 5. Le plus petit total gagne."
+        case .baseball: return "9 manches : la manche N vise le N. Simple = 1 point, double = 2, triple = 3. Le plus de points après 9 manches gagne."
+        case .allFives: return "Le total de tes 3 fléchettes doit être divisible par 5 : tu marques total ÷ 5. Premier à exactement 51 (dépasser = 0 point ce tour)."
+        case .ticTacToe: return "2 joueurs. Chaque case a un numéro : touche-le pour prendre la case. Une ligne de 3 gagne. Le centre = le BULL."
+        case .knockout: return "Bats le score du joueur précédent, sinon tu perds une de tes 3 vies. Dernier vivant gagne. LE jeu fun des groupes."
+        case .gotcha: return "Monte à exactement 301. Si tu tombes exactement sur le total d'un adversaire, il repart à 0 ! Dépasser 301 = tour annulé."
+        case .funMission: return "Façon Gran : chaque tour, une mission rigolote tirée au hasard (un double, un triple, le centre, 60 points…). 8 tours, le plus de missions réussies gagne."
+        case .treasure: return "Un numéro trésor est caché. Chaque fléchette donne un indice de chaleur sur la cible. Le premier qui trouve marque le trésor. 3 trésors pour gagner."
+        }
+    }
+
+    var minPlayers: Int {
+        switch self {
+        case .bobs27, .clock, .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda: return 1
+        default: return 2
+        }
+    }
+
+    var isCricket: Bool { self == .cricket || self == .cutThroat }
+
+    var category: String {
+        switch self {
+        case .x01, .cricket, .cutThroat: return "Compétition"
+        case .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda, .bobs27: return "Entraînement"
+        case .clock, .shanghai, .killer, .golf, .baseball, .allFives: return "Classiques"
+        case .ticTacToe, .knockout, .gotcha, .funMission, .treasure: return "Fun"
+        }
+    }
+}
+
+// MARK: - Mission (Fun Mission)
+
+struct Mission: Equatable {
+    var kind: String   // hitDouble, hitTriple, hitBull, hitNumber, hitEven, hitOdd, scoreTurn, sameNumber
+    var param: Int
+    var label: String
+}
+
+// MARK: - Moteur de jeu (tous les modes)
 
 final class GameEngine: ObservableObject {
     @Published var players: [Player] = [] {
         didSet { savePlayers() }
     }
-    /// Joueurs de la partie, dans l'ordre de sélection (2 à 10).
+    /// Joueurs de la partie, dans l'ordre de sélection (1 à 10 selon le jeu).
     @Published var lineupIds: [UUID] = []
-    /// Mode choisi pour la prochaine manche : 301 ou 501.
+    /// Jeu choisi.
+    @Published var mode: GameMode = .x01
+    /// Distance X01 choisie : 301, 501, 701 ou 901.
     @Published var startScoreSetting: Int = 501
-    /// Score de départ de la manche en cours.
+    /// Score de départ X01 de la partie en cours.
     @Published var legStartScore: Int = 501
 
     @Published var scores: [UUID: Int] = [:]
     @Published var currentIndex: Int = 0
     @Published var dartsThisTurn: [DartHit] = []
-    @Published var message: String = "Choisis les joueurs (2 à 10) puis lance la manche."
+    @Published var message: String = "Choisis un jeu et les joueurs, puis lance la partie."
     @Published var winnerId: UUID?
+
+    // État générique partagé par les jeux
+    @Published var marks: [UUID: [Int: Int]] = [:]        // Cricket : numéro -> marques (0 à 3)
+    @Published var progress: [UUID: Int] = [:]            // étape / manche du joueur
+    @Published var lives: [UUID: Int] = [:]               // Killer, Knockout
+    @Published var isKiller: [UUID: Bool] = [:]
+    @Published var assignedNumber: [UUID: Int] = [:]      // Killer
+    @Published var openedNumbers: [UUID: Set<Int>] = [:] // Shoot Out
+    @Published var eliminated: Set<UUID> = []
+    @Published var finished: Set<UUID> = []
+    @Published var ticTargets: [Int] = []
+    @Published var ticOwners: [UUID?] = []
+    @Published var knockTarget: Int? = nil
+    @Published var currentMission: Mission? = nil
+    @Published var treasureHidden: Int = 0
+    @Published var treasureRound: Int = 1
 
     var onEvent: ((GameEvent) -> Void)?
 
-    private var turnStartScore: Int = 501
-    private var snapshots: [Snapshot] = []
+    var turnStartScore: Int = 501
+    var turnPoints: Int = 0        // points marqués SUR la cible du tour (Half-It, Bermuda…)
+    var turnBeds: Set<Int> = []  // multiplicateurs touchés sur le numéro (Shanghai)
+    var turnBest: Int = 99         // Golf : meilleur coup du trou en cours
+    var turnHits: Int = 0          // Bob's 27 : doubles touchés ce tour
+    var missionDone: Bool = false
 
-    private struct Snapshot {
+    var snapshots: [Snapshot] = []
+
+    struct Snapshot {
         var players: [Player]
         var scores: [UUID: Int]
         var currentIndex: Int
         var dartsThisTurn: [DartHit]
         var turnStartScore: Int
         var legStartScore: Int
+        var marks: [UUID: [Int: Int]]
+        var progress: [UUID: Int]
+        var lives: [UUID: Int]
+        var isKiller: [UUID: Bool]
+        var assignedNumber: [UUID: Int]
+        var openedNumbers: [UUID: Set<Int>]
+        var eliminated: Set<UUID>
+        var finished: Set<UUID>
+        var ticOwners: [UUID?]
+        var knockTarget: Int?
+        var currentMission: Mission?
+        var treasureHidden: Int
+        var treasureRound: Int
+        var turnPoints: Int
+        var turnBeds: Set<Int>
+        var turnBest: Int
+        var turnHits: Int
+        var missionDone: Bool
         var message: String
         var winnerId: UUID?
     }
@@ -110,13 +247,19 @@ final class GameEngine: ObservableObject {
     }
     var legInProgress: Bool { !scores.isEmpty && winnerId == nil }
 
-    /// Répartition équilibrée des scores à l'écran : les positions impaires
-    /// à gauche, les positions paires à droite (2 joueurs = 1 de chaque côté,
-    /// 10 joueurs = 5 de chaque côté).
+    /// Répartition équilibrée des scores à l'écran : positions impaires à
+    /// gauche, paires à droite (2 joueurs = 1 de chaque côté, 10 = 5 et 5).
     var leftPlayers: [Player] { lineup.enumerated().filter { $0.offset % 2 == 0 }.map { $0.element } }
     var rightPlayers: [Player] { lineup.enumerated().filter { $0.offset % 2 == 1 }.map { $0.element } }
 
-    func score(of player: Player) -> Int { scores[player.id] ?? legStartScore }
+    func score(of player: Player) -> Int {
+        if let s = scores[player.id] { return s }
+        switch mode {
+        case .x01: return legStartScore
+        case .bobs27: return 27
+        default: return 0
+        }
+    }
 
     /// Ajoute ou retire un joueur de la partie (ordre = ordre de sélection, max 10).
     func toggleInLineup(_ player: Player) {
@@ -152,175 +295,123 @@ final class GameEngine: ObservableObject {
         players = decoded
     }
 
-    // MARK: Manche
+    // MARK: Séquences et constantes des jeux
 
-    func startLeg() {
-        let l = lineup
-        guard l.count >= 2 else {
-            message = "Il faut au moins deux joueurs."
-            return
-        }
-        legStartScore = startScoreSetting
-        scores = Dictionary(uniqueKeysWithValues: l.map { ($0.id, legStartScore) })
-        currentIndex = 0
-        dartsThisTurn = []
-        turnStartScore = legStartScore
-        winnerId = nil
-        snapshots = []
-        message = "\(legStartScore) — à \(l[0].name) de lancer !"
-        onEvent?(.turnChanged(colorHex: l[0].colorHex))
-    }
+    static let cricketNumbers = [20, 19, 18, 17, 16, 15, 25]
+    static let clockTargets = Array(1...20) + [25]
+    static let cricketCountUpTargets = [20, 19, 18, 17, 16, 15, 25]
+    /// Cibles Half-It / Bermuda encodées : numéro 1-20, 25 = centre,
+    /// -1 = n'importe quel double, -2 = n'importe quel triple,
+    /// -3 = 25 seulement, -4 = BULL seulement.
+    static let halfItTargets = [15, 16, -1, 17, 18, -2, 19, 20, 25]
+    static let bermudaTargets = [12, 13, 14, -1, 15, 16, 17, -2, 18, 19, 20, -3, -4]
+    static let bobsTargets = Array(1...20) + [25]
 
-    func addDart(_ hit: DartHit) {
-        guard legInProgress, let player = currentPlayer else { return }
-        guard dartsThisTurn.count < 3 else { return }
-        pushSnapshot()
-
-        if let idx = players.firstIndex(where: { $0.id == player.id }) {
-            players[idx].dartsThrown += 1
-            players[idx].totalPoints += hit.points
-        }
-        dartsThisTurn.append(hit)
-
-        let remaining = score(of: player) - hit.points
-        if remaining < 0 || remaining == 1 || (remaining == 0 && !hit.isDouble) {
-            // Bust : on revient au score du début du tour.
-            scores[player.id] = turnStartScore
-            message = "BUST pour \(player.name) ! Score remis à \(turnStartScore)."
-            onEvent?(.bust)
-            endTurn()
-            return
-        }
-
-        scores[player.id] = remaining
-
-        if remaining == 0 {
-            winnerId = player.id
-            if let idx = players.firstIndex(where: { $0.id == player.id }) {
-                players[idx].legsWon += 1
-            }
-            message = "🏆 \(player.name) gagne la manche !"
-            onEvent?(.legWon(colorHex: player.colorHex))
-            return
-        }
-
-        if dartsThisTurn.count == 3 {
-            let turnTotal = dartsThisTurn.reduce(0) { $0 + $1.points }
-            if turnTotal == 180 {
-                message = "🎯 180 !!! \(player.name) est en feu !"
-                onEvent?(.oneEighty)
-            } else {
-                message = "\(player.name) marque \(turnTotal). Reste \(remaining)."
-            }
-            endTurn()
-        } else {
-            message = "\(player.name) : \(hit.label). Reste \(remaining)."
+    func targetLabel(_ code: Int) -> String {
+        switch code {
+        case -1: return "un DOUBLE (au choix)"
+        case -2: return "un TRIPLE (au choix)"
+        case -3: return "le 25"
+        case -4: return "le BULL"
+        case 25: return "le centre (25 ou BULL)"
+        default: return "le \(code)"
         }
     }
 
-    /// Bouton reset de la cible (ou bouton à l'écran) : fin du tour.
-    /// Les fléchettes non lancées comptent comme des ratés.
-    func endTurnFromBoard() {
-        guard legInProgress, let player = currentPlayer else { return }
-        pushSnapshot()
-        while dartsThisTurn.count < 3 {
-            dartsThisTurn.append(.miss)
-            if let idx = players.firstIndex(where: { $0.id == player.id }) {
-                players[idx].dartsThrown += 1
-            }
-        }
-        let turnTotal = dartsThisTurn.reduce(0) { $0 + $1.points }
-        message = "\(player.name) marque \(turnTotal). Reste \(score(of: player))."
-        endTurn()
-    }
-
-    func undo() {
-        guard let snap = snapshots.popLast() else { return }
-        players = snap.players
-        scores = snap.scores
-        currentIndex = snap.currentIndex
-        dartsThisTurn = snap.dartsThisTurn
-        turnStartScore = snap.turnStartScore
-        legStartScore = snap.legStartScore
-        message = snap.message
-        winnerId = snap.winnerId
-    }
-
-    private func endTurn() {
-        let count = max(lineup.count, 1)
-        currentIndex = (currentIndex + 1) % count
-        dartsThisTurn = []
-        if let next = currentPlayer {
-            turnStartScore = score(of: next)
-            if winnerId == nil {
-                onEvent?(.turnChanged(colorHex: next.colorHex))
-            }
+    func stepsCount(for mode: GameMode) -> Int {
+        switch mode {
+        case .countUp, .eaglesEye, .shootOut: return 8
+        case .cricketCountUp: return GameEngine.cricketCountUpTargets.count
+        case .halfIt: return GameEngine.halfItTargets.count
+        case .bermuda: return GameEngine.bermudaTargets.count
+        case .shanghai, .baseball, .golf: return mode == .shanghai ? 7 : 9
+        case .bobs27: return GameEngine.bobsTargets.count
+        case .funMission: return 8
+        default: return 0
         }
     }
 
-    private func pushSnapshot() {
-        snapshots.append(Snapshot(
-            players: players,
-            scores: scores,
-            currentIndex: currentIndex,
-            dartsThisTurn: dartsThisTurn,
-            turnStartScore: turnStartScore,
-            legStartScore: legStartScore,
-            message: message,
-            winnerId: winnerId
-        ))
-        if snapshots.count > 200 { snapshots.removeFirst() }
+    // MARK: Affichage (cartes latérales et centre)
+
+    func displayScore(for player: Player) -> String {
+        let s = score(of: player)
+        switch mode {
+        case .x01: return "\(s)"
+        case .clock:
+            let p = progress[player.id] ?? 0
+            return p >= GameEngine.clockTargets.count ? "🏁" : "🎯 \(GameEngine.clockTargets[p])"
+        case .killer:
+            let hearts = String(repeating: "❤️", count: max(lives[player.id] ?? 0, 0))
+            return hearts.isEmpty ? "💀" : hearts
+        case .knockout:
+            return "❤️×\(lives[player.id] ?? 0)"
+        case .treasure: return "🏆 \(s)"
+        default: return "\(s)"
+        }
     }
 
-    // MARK: Sorties conseillées (les classiques)
+    func sideCaption(for player: Player) -> String {
+        let p = progress[player.id] ?? 0
+        switch mode {
+        case .x01: return String(format: "Moy. %.1f · 🏆 %d", player.average3, player.legsWon)
+        case .cricket, .cutThroat: return "points · 🏆 \(player.legsWon)"
+        case .countUp, .eaglesEye, .shootOut: return "manche \(min(p + 1, 8))/8 · 🏆 \(player.legsWon)"
+        case .cricketCountUp: return "manche \(min(p + 1, 7))/7 · 🏆 \(player.legsWon)"
+        case .halfIt: return "cible \(min(p + 1, 9))/9 · 🏆 \(player.legsWon)"
+        case .bermuda: return "cible \(min(p + 1, 13))/13 · 🏆 \(player.legsWon)"
+        case .bobs27: return "double \(min(p + 1, 21))/21 · 🏆 \(player.legsWon)"
+        case .clock: return "étape \(p)/21 · 🏆 \(player.legsWon)"
+        case .shanghai: return "manche \(min(p + 1, 7))/7 · 🏆 \(player.legsWon)"
+        case .golf: return "trou \(min(p + 1, 9))/9 · 🏆 \(player.legsWon)"
+        case .baseball: return "manche \(min(p + 1, 9))/9 · 🏆 \(player.legsWon)"
+        case .allFives: return "objectif 51 · 🏆 \(player.legsWon)"
+        case .killer: return "numéro \(assignedNumber[player.id] ?? 0)\(isKiller[player.id] == true ? " · KILLER" : "") · 🏆 \(player.legsWon)"
+        case .knockout: return "à battre : \(knockTarget.map { "\($0)" } ?? "—") · 🏆 \(player.legsWon)"
+        case .ticTacToe: return "cases : \(ticOwners.filter { $0 == player.id }.count) · 🏆 \(player.legsWon)"
+        case .gotcha: return "objectif 301 · 🏆 \(player.legsWon)"
+        case .funMission: return "missions : \(score(of: player)) · 🏆 \(player.legsWon)"
+        case .treasure: return "trésors · 🏆 \(player.legsWon)"
+        }
+    }
 
-    func checkoutHint(for remaining: Int) -> String? {
-        let table: [Int: String] = [
-            170: "T20 · T20 · BULL", 167: "T20 · T19 · BULL", 164: "T20 · T18 · BULL",
-            161: "T20 · T17 · BULL", 160: "T20 · T20 · D20", 158: "T20 · T20 · D19",
-            157: "T20 · T19 · D20", 156: "T20 · T20 · D18", 155: "T20 · T19 · D19",
-            154: "T20 · T18 · D20", 153: "T20 · T19 · D18", 152: "T20 · T20 · D16",
-            151: "T20 · T17 · D20", 150: "T20 · T18 · D18", 149: "T20 · T19 · D16",
-            148: "T20 · T16 · D20", 147: "T20 · T17 · D18", 146: "T20 · T18 · D16",
-            145: "T20 · T15 · D20", 144: "T20 · T20 · D12", 143: "T20 · T17 · D16",
-            142: "T20 · T14 · D20", 141: "T20 · T15 · D18", 140: "T20 · T20 · D10",
-            139: "T20 · T13 · D20", 138: "T20 · T18 · D12", 137: "T20 · T19 · D10",
-            136: "T20 · T20 · D8", 135: "T20 · T15 · D15", 134: "T20 · T14 · D16",
-            133: "T20 · T19 · D8", 132: "T20 · T16 · D12", 131: "T20 · T13 · D16",
-            130: "T20 · T20 · D5", 129: "T19 · T16 · D12", 128: "T18 · T14 · D16",
-            127: "T20 · T17 · D8", 126: "T19 · T19 · D6", 125: "25 · T20 · D20",
-            124: "T20 · T16 · D8", 123: "T19 · T16 · D9", 122: "T18 · T18 · D7",
-            121: "T20 · T11 · D14", 120: "T20 · S20 · D20", 119: "T19 · T12 · D13",
-            118: "T20 · S18 · D20", 117: "T20 · S17 · D20", 116: "T20 · S16 · D20",
-            115: "T20 · S15 · D20", 114: "T20 · S14 · D20", 113: "T20 · S13 · D20",
-            112: "T20 · S12 · D20", 111: "T20 · S11 · D20", 110: "T20 · S10 · D20",
-            109: "T20 · S9 · D20", 108: "T20 · S8 · D20", 107: "T19 · S10 · D20",
-            106: "T20 · S6 · D20", 105: "T20 · S5 · D20", 104: "T18 · S10 · D20",
-            103: "T20 · S3 · D20", 102: "T20 · S10 · D16", 101: "T17 · S10 · D20",
-            100: "T20 · D20", 99: "T19 · S10 · D16", 98: "T20 · D19",
-            97: "T19 · D20", 96: "T20 · D18", 95: "T19 · D19", 94: "T18 · D20",
-            93: "T19 · D18", 92: "T20 · D16", 91: "T17 · D20", 90: "T18 · D18",
-            89: "T19 · D16", 88: "T20 · D14", 87: "T17 · D18", 86: "T18 · D16",
-            85: "T15 · D20", 84: "T20 · D12", 83: "T17 · D16", 82: "T14 · D20",
-            81: "T15 · D18", 80: "T20 · D10", 79: "T13 · D20", 78: "T18 · D12",
-            77: "T15 · D16", 76: "T20 · D8", 75: "T17 · D12", 74: "T14 · D16",
-            73: "T19 · D8", 72: "T16 · D12", 71: "T13 · D16", 70: "T18 · D8",
-            69: "T15 · D12", 68: "T20 · D4", 67: "T17 · D8", 66: "T10 · D18",
-            65: "T15 · D10", 64: "T16 · D8", 63: "T13 · D12", 62: "T10 · D16",
-            61: "T15 · D8", 60: "S20 · D20", 59: "S19 · D20", 58: "S18 · D20",
-            57: "S17 · D20", 56: "S16 · D20", 55: "S15 · D20", 54: "S14 · D20",
-            53: "S13 · D20", 52: "S12 · D20", 51: "S11 · D20", 50: "BULL ou S10 · D20",
-            49: "S9 · D20", 48: "S16 · D16", 47: "S15 · D16", 46: "S14 · D16",
-            45: "S13 · D16", 44: "S12 · D16", 43: "S11 · D16", 42: "S10 · D16",
-            41: "S9 · D16", 40: "D20", 39: "S7 · D16", 38: "D19", 37: "S5 · D16",
-            36: "D18", 35: "S3 · D16", 34: "D17", 33: "S1 · D16", 32: "D16",
-            31: "S15 · D8", 30: "D15", 29: "S13 · D8", 28: "D14", 27: "S11 · D8",
-            26: "D13", 25: "S9 · D8", 24: "D12", 23: "S7 · D8", 22: "D11",
-            21: "S5 · D8", 20: "D10", 19: "S3 · D8", 18: "D9", 17: "S1 · D8",
-            16: "D8", 15: "S7 · D4", 14: "D7", 13: "S5 · D4", 12: "D6",
-            11: "S3 · D4", 10: "D5", 9: "S1 · D4", 8: "D4", 7: "S3 · D2",
-            6: "D3", 5: "S1 · D2", 4: "D2", 3: "S1 · D1", 2: "D1"
-        ]
-        return table[remaining]
+    /// Consigne affichée en grand pour le joueur en cours.
+    func centerInfo(for player: Player) -> String? {
+        let p = progress[player.id] ?? 0
+        switch mode {
+        case .x01:
+            return legInProgress ? checkoutHint(for: score(of: player)).map { "Sortie : \($0)" } : nil
+        case .cricket, .cutThroat:
+            return "Ferme : 20 · 19 · 18 · 17 · 16 · 15 · BULL"
+        case .countUp: return "Manche \(min(p + 1, 8))/8 — marque un max !"
+        case .cricketCountUp:
+            let t = GameEngine.cricketCountUpTargets[min(p, 6)]
+            return "Manche \(min(p + 1, 7))/7 — seul \(targetLabel(t)) marque"
+        case .eaglesEye: return "Manche \(min(p + 1, 8))/8 — que le centre !"
+        case .shootOut: return "Manche \(min(p + 1, 8))/8 — vise un numéro pas encore ouvert"
+        case .halfIt:
+            return p < GameEngine.halfItTargets.count ? "Cible : \(targetLabel(GameEngine.halfItTargets[p]))" : nil
+        case .bermuda:
+            return p < GameEngine.bermudaTargets.count ? "Cible : \(targetLabel(GameEngine.bermudaTargets[p]))" : nil
+        case .bobs27:
+            let t = GameEngine.bobsTargets[min(p, 20)]
+            return t == 25 ? "Double visé : BULL" : "Double visé : D\(t)"
+        case .clock:
+            return p < GameEngine.clockTargets.count ? "Touche \(targetLabel(GameEngine.clockTargets[p]))" : nil
+        case .shanghai: return "Manche \(min(p + 1, 7))/7 — vise le \(min(p + 1, 7))"
+        case .golf: return "Trou \(min(p + 1, 9))/9 — vise le \(min(p + 1, 9))"
+        case .baseball: return "Manche \(min(p + 1, 9))/9 — vise le \(min(p + 1, 9))"
+        case .allFives: return "Total du tour divisible par 5 = points. Objectif : 51 pile."
+        case .killer:
+            if eliminated.contains(player.id) { return "Éliminé 💀" }
+            return isKiller[player.id] == true
+                ? "Tu es KILLER 😈 — vise les doubles des autres !"
+                : "Ton numéro : \(assignedNumber[player.id] ?? 0) — touche TON double pour devenir Killer"
+        case .knockout:
+            return knockTarget.map { "À battre : plus de \($0) points ce tour !" } ?? "Premier tour : fixe le score à battre !"
+        case .ticTacToe: return "Touche le numéro d'une case libre"
+        case .gotcha: return "Monte à 301 pile — et vise le total d'un adversaire pour le remettre à 0"
+        case .funMission: return currentMission.map { "Mission : \($0.label)" }
+        case .treasure: return "Trésor caché… écoute les indices 🔥❄️ (manche \(treasureRound))"
+        }
     }
 }
