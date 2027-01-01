@@ -61,13 +61,13 @@ enum GameEvent {
 
 enum GameMode: String, CaseIterable, Identifiable {
     // Compétition
-    case x01, cricket, cutThroat
+    case x01, cricket, cutThroat, tactics
     // Entraînement (façon Gran / Dartslive)
-    case countUp, cricketCountUp, eaglesEye, shootOut, halfIt, bermuda, bobs27
+    case countUp, cricketCountUp, eaglesEye, shootOut, halfIt, bermuda, bobs27, targetT20, doublesTour, checkoutChallenge
     // Classiques des pubs
-    case clock, shanghai, killer, golf, baseball, allFives
+    case clock, shanghai, killer, golf, baseball, allFives, scram
     // Fun
-    case ticTacToe, knockout, gotcha, funMission, treasure
+    case ticTacToe, knockout, gotcha, funMission, treasure, survivor
 
     var id: String { rawValue }
 
@@ -76,6 +76,7 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .x01: return "X01 (301 / 501 / 701 / 901)"
         case .cricket: return "Cricket"
         case .cutThroat: return "Cricket Cut-Throat"
+        case .tactics: return "Tactics (Mickey Mouse)"
         case .countUp: return "Count-Up"
         case .cricketCountUp: return "Cricket Count-Up"
         case .eaglesEye: return "Eagle's Eye"
@@ -83,17 +84,22 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .halfIt: return "Half-It"
         case .bermuda: return "Bermuda Triangle"
         case .bobs27: return "Bob's 27"
+        case .targetT20: return "Cible T20"
+        case .doublesTour: return "Tour des Doubles"
+        case .checkoutChallenge: return "Défi Sorties"
         case .clock: return "Horloge (Around the Clock)"
         case .shanghai: return "Shanghai"
         case .killer: return "Killer"
         case .golf: return "Golf (9 trous)"
         case .baseball: return "Baseball"
         case .allFives: return "All Fives (51 par 5)"
+        case .scram: return "Scram (2 joueurs)"
         case .ticTacToe: return "Morpion (Tic Tac Toe)"
         case .knockout: return "Knockout"
         case .gotcha: return "Gotcha 301"
         case .funMission: return "Fun Mission"
         case .treasure: return "Chasse au trésor"
+        case .survivor: return "Survivor"
         }
     }
 
@@ -101,6 +107,7 @@ enum GameMode: String, CaseIterable, Identifiable {
         switch self {
         case .x01: return "Descends à exactement 0, sortie en double. Le grand classique des compétitions (Gran, Dartslive)."
         case .cricket: return "Ferme le 15 à 20 et le centre (3 marques), puis marque des points tant qu'un adversaire n'a pas fermé."
+        case .tactics: return "Le Cricket XXL des pubs anglais : ferme les numéros de 20 à 10, le centre, PLUS un jeu de doubles et un jeu de triples comme cibles séparées. Points comme au Cricket."
         case .cutThroat: return "Cricket inversé : tes points vont aux adversaires qui n'ont pas fermé. Le plus petit score gagne."
         case .countUp: return "8 manches pour marquer le plus de points possible. L'entraînement de base de Gran et Dartslive."
         case .cricketCountUp: return "Façon Dartslive : chaque manche impose un numéro (20, 19, 18, 17, 16, 15, centre). Seul ce numéro marque."
@@ -109,35 +116,41 @@ enum GameMode: String, CaseIterable, Identifiable {
         case .halfIt: return "9 cibles imposées (15, 16, double, 17, 18, triple, 19, 20, centre). Un tour sans toucher la cible = score divisé par deux !"
         case .bermuda: return "Half-It en 13 cibles : 12, 13, 14, double, 15, 16, 17, triple, 18, 19, 20, 25, BULL. Un tour raté = score divisé par deux."
         case .bobs27: return "Entraînement doubles de Bob Anderson : tu pars de 27, 3 fléchettes par double (D1 à D20 puis BULL). Aucun touché = tu perds la valeur du double. Sous 0, éliminé."
+        case .targetT20: return "Façon Gran : 8 manches, seul le 20 marque (simple 20, double 40, triple 60). L'entraînement des gros joueurs."
+        case .doublesTour: return "L'Horloge en doubles : touche D1, D2, D3… jusqu'à D20, puis le BULL. Le premier au bout gagne."
+        case .checkoutChallenge: return "Façon Finish Trainer (Dartslive) : chaque manche, une sortie imposée de plus en plus dure (62, 71, 83, 95, 100, 110, 121, 132), à finir en 3 fléchettes, sortie en double. 8 défis."
         case .clock: return "Touche les numéros dans l'ordre, de 1 à 20, puis le centre. Le premier au bout gagne."
         case .shanghai: return "Manche 1 = le 1, manche 2 = le 2… jusqu'à 7. Simple + double + triple du numéro dans le même tour = Shanghai, victoire immédiate !"
         case .killer: return "Le jeu de groupe des pubs : touche le double de TON numéro pour devenir Killer, puis enlève les 3 vies des autres sur leurs doubles. Dernier vivant gagne."
         case .golf: return "9 trous (le trou N vise le N). Ta meilleure fléchette compte : triple = 1 coup, double = 2, simple = 3, rien = 5. Le plus petit total gagne."
         case .baseball: return "9 manches : la manche N vise le N. Simple = 1 point, double = 2, triple = 3. Le plus de points après 9 manches gagne."
         case .allFives: return "Le total de tes 3 fléchettes doit être divisible par 5 : tu marques total ÷ 5. Premier à exactement 51 (dépasser = 0 point ce tour)."
+        case .scram: return "2 joueurs. Le premier bloque des numéros avec ses 3 fléchettes, le second marque des points sur les numéros restés ouverts. Puis on échange les rôles. 4 manches."
         case .ticTacToe: return "2 joueurs. Chaque case a un numéro : touche-le pour prendre la case. Une ligne de 3 gagne. Le centre = le BULL."
         case .knockout: return "Bats le score du joueur précédent, sinon tu perds une de tes 3 vies. Dernier vivant gagne. LE jeu fun des groupes."
         case .gotcha: return "Monte à exactement 301. Si tu tombes exactement sur le total d'un adversaire, il repart à 0 ! Dépasser 301 = tour annulé."
         case .funMission: return "Façon Gran : chaque tour, une mission rigolote tirée au hasard (un double, un triple, le centre, 60 points…). 8 tours, le plus de missions réussies gagne."
+        case .survivor: return "Façon Dartslive : Count-Up de 8 manches, mais chaque centre enlève des points à TOUS les adversaires (25 = −10, BULL = −20). Le plus gros total gagne."
         case .treasure: return "Un numéro trésor est caché. Chaque fléchette donne un indice de chaleur sur la cible. Le premier qui trouve marque le trésor. 3 trésors pour gagner."
         }
     }
 
     var minPlayers: Int {
         switch self {
-        case .bobs27, .clock, .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda: return 1
+        case .bobs27, .clock, .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda, .targetT20, .doublesTour, .checkoutChallenge: return 1
         default: return 2
         }
     }
 
     var isCricket: Bool { self == .cricket || self == .cutThroat }
+    var usesMarksGrid: Bool { isCricket || self == .tactics }
 
     var category: String {
         switch self {
-        case .x01, .cricket, .cutThroat: return "Compétition"
-        case .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda, .bobs27: return "Entraînement"
-        case .clock, .shanghai, .killer, .golf, .baseball, .allFives: return "Classiques"
-        case .ticTacToe, .knockout, .gotcha, .funMission, .treasure: return "Fun"
+        case .x01, .cricket, .cutThroat, .tactics: return "Compétition"
+        case .countUp, .cricketCountUp, .eaglesEye, .shootOut, .halfIt, .bermuda, .bobs27, .targetT20, .doublesTour, .checkoutChallenge: return "Entraînement"
+        case .clock, .shanghai, .killer, .golf, .baseball, .allFives, .scram: return "Classiques"
+        case .ticTacToe, .knockout, .gotcha, .funMission, .treasure, .survivor: return "Fun"
         }
     }
 }
@@ -186,6 +199,10 @@ final class GameEngine: ObservableObject {
     @Published var currentMission: Mission? = nil
     @Published var treasureHidden: Int = 0
     @Published var treasureRound: Int = 1
+    @Published var challengeLeft: [UUID: Int] = [:]   // Défi Sorties : reste à finir (−1 = bust)
+    @Published var scramPhase: Int = 0                // Scram : 0 = bloqueur, 1 = marqueur
+    @Published var scramClosed: Set<Int> = []
+    @Published var scramRound: Int = 1
 
     var onEvent: ((GameEvent) -> Void)?
 
@@ -218,6 +235,10 @@ final class GameEngine: ObservableObject {
         var currentMission: Mission?
         var treasureHidden: Int
         var treasureRound: Int
+        var challengeLeft: [UUID: Int]
+        var scramPhase: Int
+        var scramClosed: Set<Int>
+        var scramRound: Int
         var turnPoints: Int
         var turnBeds: Set<Int>
         var turnBest: Int
@@ -306,6 +327,22 @@ final class GameEngine: ObservableObject {
     static let halfItTargets = [15, 16, -1, 17, 18, -2, 19, 20, 25]
     static let bermudaTargets = [12, 13, 14, -1, 15, 16, 17, -2, 18, 19, 20, -3, -4]
     static let bobsTargets = Array(1...20) + [25]
+    /// Tactics : numéros 20 à 10, centre, puis doubles (−1) et triples (−2).
+    static let tacticsTargets = [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 25, -1, -2]
+    /// Défi Sorties : sorties imposées, de plus en plus dures.
+    static let checkoutTargets = [62, 71, 83, 95, 100, 110, 121, 132]
+
+    /// Cibles de la grille de marques selon le jeu (Cricket ou Tactics).
+    var marksTargets: [Int] { mode == .tactics ? GameEngine.tacticsTargets : GameEngine.cricketNumbers }
+
+    func markLabel(_ key: Int) -> String {
+        switch key {
+        case -1: return "DBL"
+        case -2: return "TRP"
+        case 25: return "BULL"
+        default: return "\(key)"
+        }
+    }
 
     func targetLabel(_ code: Int) -> String {
         switch code {
@@ -327,6 +364,7 @@ final class GameEngine: ObservableObject {
         case .shanghai, .baseball, .golf: return mode == .shanghai ? 7 : 9
         case .bobs27: return GameEngine.bobsTargets.count
         case .funMission: return 8
+        case .survivor, .targetT20, .checkoutChallenge: return 8
         default: return 0
         }
     }
@@ -346,6 +384,16 @@ final class GameEngine: ObservableObject {
         case .knockout:
             return "❤️×\(lives[player.id] ?? 0)"
         case .treasure: return "🏆 \(s)"
+        case .doublesTour:
+            let p = progress[player.id] ?? 0
+            if p >= GameEngine.bobsTargets.count { return "🏁" }
+            let t = GameEngine.bobsTargets[p]
+            return t == 25 ? "🎯 BULL" : "🎯 D\(t)"
+        case .checkoutChallenge:
+            let left = challengeLeft[player.id] ?? GameEngine.checkoutTargets[0]
+            if left == -1 { return "BUST" }
+            if left == 0 { return "✅" }
+            return "\(left)"
         default: return "\(s)"
         }
     }
@@ -371,6 +419,11 @@ final class GameEngine: ObservableObject {
         case .gotcha: return "objectif 301 · 🏆 \(player.legsWon)"
         case .funMission: return "missions : \(score(of: player)) · 🏆 \(player.legsWon)"
         case .treasure: return "trésors · 🏆 \(player.legsWon)"
+        case .tactics: return "points · 🏆 \(player.legsWon)"
+        case .survivor, .targetT20: return "manche \(min(p + 1, 8))/8 · 🏆 \(player.legsWon)"
+        case .doublesTour: return "double \(p)/21 · 🏆 \(player.legsWon)"
+        case .checkoutChallenge: return "défi \(min(p + 1, 8))/8 · réussis : \(score(of: player)) · 🏆 \(player.legsWon)"
+        case .scram: return "manche \(scramRound)/4 · 🏆 \(player.legsWon)"
         }
     }
 
@@ -412,6 +465,22 @@ final class GameEngine: ObservableObject {
         case .gotcha: return "Monte à 301 pile — et vise le total d'un adversaire pour le remettre à 0"
         case .funMission: return currentMission.map { "Mission : \($0.label)" }
         case .treasure: return "Trésor caché… écoute les indices 🔥❄️ (manche \(treasureRound))"
+        case .tactics: return "Ferme : 20 → 10 · BULL · DBL · TRP"
+        case .targetT20: return "Manche \(min(p + 1, 8))/8 — seul le 20 marque !"
+        case .doublesTour:
+            let t = GameEngine.bobsTargets[min(p, 20)]
+            return t == 25 ? "Touche le BULL (double du centre)" : "Touche le double D\(t)"
+        case .checkoutChallenge:
+            let target = GameEngine.checkoutTargets[min(p, 7)]
+            let left = challengeLeft[player.id] ?? target
+            if left == -1 { return "Défi \(target) raté (bust) — manche suivante au prochain tour" }
+            if left == 0 { return "Défi \(target) réussi ✅" }
+            return "Défi : finis \(target) en double — il reste \(left)"
+        case .scram:
+            return scramPhase == 0
+                ? "Manche \(scramRound)/4 — tu BLOQUES : touche les numéros à fermer"
+                : "Manche \(scramRound)/4 — tu MARQUES sur les numéros ouverts (fermés : \(scramClosed.sorted().map { $0 == 25 ? "BULL" : "\($0)" }.joined(separator: ", ")))"
+        case .survivor: return "Manche \(min(p + 1, 8))/8 — centre = points en moins pour les autres !"
         }
     }
 }
