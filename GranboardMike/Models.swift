@@ -55,19 +55,23 @@ enum GameEvent {
     case legWon(colorHex: String)
 }
 
-// MARK: - Moteur 501
+// MARK: - Moteur 301 / 501, de 2 à 10 joueurs
 
 final class GameEngine: ObservableObject {
     @Published var players: [Player] = [] {
         didSet { savePlayers() }
     }
-    @Published var playerAId: UUID?
-    @Published var playerBId: UUID?
+    /// Joueurs de la partie, dans l'ordre de sélection (2 à 10).
+    @Published var lineupIds: [UUID] = []
+    /// Mode choisi pour la prochaine manche : 301 ou 501.
+    @Published var startScoreSetting: Int = 501
+    /// Score de départ de la manche en cours.
+    @Published var legStartScore: Int = 501
 
     @Published var scores: [UUID: Int] = [:]
-    @Published var currentIndex: Int = 0          // 0 = joueur A, 1 = joueur B
+    @Published var currentIndex: Int = 0
     @Published var dartsThisTurn: [DartHit] = []
-    @Published var message: String = "Choisis deux joueurs puis lance la manche."
+    @Published var message: String = "Choisis les joueurs (2 à 10) puis lance la manche."
     @Published var winnerId: UUID?
 
     var onEvent: ((GameEvent) -> Void)?
@@ -81,6 +85,7 @@ final class GameEngine: ObservableObject {
         var currentIndex: Int
         var dartsThisTurn: [DartHit]
         var turnStartScore: Int
+        var legStartScore: Int
         var message: String
         var winnerId: UUID?
     }
@@ -93,21 +98,34 @@ final class GameEngine: ObservableObject {
                 Player(name: "Joueur 2", colorHex: "#40C4FF")
             ]
         }
-        playerAId = players.first?.id
-        playerBId = players.dropFirst().first?.id
+        lineupIds = Array(players.prefix(2)).map { $0.id }
     }
 
-    var playerA: Player? { players.first { $0.id == playerAId } }
-    var playerB: Player? { players.first { $0.id == playerBId } }
-    var pair: [Player] { [playerA, playerB].compactMap { $0 } }
+    /// Les joueurs de la partie, dans l'ordre.
+    var lineup: [Player] { lineupIds.compactMap { id in players.first { $0.id == id } } }
     var currentPlayer: Player? {
-        let p = pair
-        guard p.count == 2 else { return nil }
-        return p[currentIndex]
+        let l = lineup
+        guard !l.isEmpty, currentIndex >= 0, currentIndex < l.count else { return nil }
+        return l[currentIndex]
     }
     var legInProgress: Bool { !scores.isEmpty && winnerId == nil }
 
-    func score(of player: Player) -> Int { scores[player.id] ?? 501 }
+    /// Répartition équilibrée des scores à l'écran : les positions impaires
+    /// à gauche, les positions paires à droite (2 joueurs = 1 de chaque côté,
+    /// 10 joueurs = 5 de chaque côté).
+    var leftPlayers: [Player] { lineup.enumerated().filter { $0.offset % 2 == 0 }.map { $0.element } }
+    var rightPlayers: [Player] { lineup.enumerated().filter { $0.offset % 2 == 1 }.map { $0.element } }
+
+    func score(of player: Player) -> Int { scores[player.id] ?? legStartScore }
+
+    /// Ajoute ou retire un joueur de la partie (ordre = ordre de sélection, max 10).
+    func toggleInLineup(_ player: Player) {
+        if let idx = lineupIds.firstIndex(of: player.id) {
+            lineupIds.remove(at: idx)
+        } else if lineupIds.count < 10 {
+            lineupIds.append(player.id)
+        }
+    }
 
     // MARK: Comptes
 
@@ -119,8 +137,7 @@ final class GameEngine: ObservableObject {
 
     func deletePlayer(_ player: Player) {
         players.removeAll { $0.id == player.id }
-        if playerAId == player.id { playerAId = players.first?.id }
-        if playerBId == player.id { playerBId = players.dropFirst().first?.id }
+        lineupIds.removeAll { $0 == player.id }
     }
 
     private func savePlayers() {
@@ -138,18 +155,20 @@ final class GameEngine: ObservableObject {
     // MARK: Manche
 
     func startLeg() {
-        guard pair.count == 2, playerAId != playerBId else {
-            message = "Il faut deux joueurs différents."
+        let l = lineup
+        guard l.count >= 2 else {
+            message = "Il faut au moins deux joueurs."
             return
         }
-        scores = Dictionary(uniqueKeysWithValues: pair.map { ($0.id, 501) })
+        legStartScore = startScoreSetting
+        scores = Dictionary(uniqueKeysWithValues: l.map { ($0.id, legStartScore) })
         currentIndex = 0
         dartsThisTurn = []
-        turnStartScore = 501
+        turnStartScore = legStartScore
         winnerId = nil
         snapshots = []
-        message = "À \(pair[0].name) de lancer !"
-        onEvent?(.turnChanged(colorHex: pair[0].colorHex))
+        message = "\(legStartScore) — à \(l[0].name) de lancer !"
+        onEvent?(.turnChanged(colorHex: l[0].colorHex))
     }
 
     func addDart(_ hit: DartHit) {
@@ -222,12 +241,14 @@ final class GameEngine: ObservableObject {
         currentIndex = snap.currentIndex
         dartsThisTurn = snap.dartsThisTurn
         turnStartScore = snap.turnStartScore
+        legStartScore = snap.legStartScore
         message = snap.message
         winnerId = snap.winnerId
     }
 
     private func endTurn() {
-        currentIndex = 1 - currentIndex
+        let count = max(lineup.count, 1)
+        currentIndex = (currentIndex + 1) % count
         dartsThisTurn = []
         if let next = currentPlayer {
             turnStartScore = score(of: next)
@@ -244,6 +265,7 @@ final class GameEngine: ObservableObject {
             currentIndex: currentIndex,
             dartsThisTurn: dartsThisTurn,
             turnStartScore: turnStartScore,
+            legStartScore: legStartScore,
             message: message,
             winnerId: winnerId
         ))
